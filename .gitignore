@@ -1,0 +1,17 @@
+# Node.js
+frontend/node_modules/
+frontend/dist/
+frontend/.vite/
+
+# Python
+__pycache__/
+*.py[cod]
+backend/.venv/
+backend/venv/
+
+# Local environment and editor files
+.env
+.env.*
+!.env.example
+.vscode/
+.playwright-mcp/

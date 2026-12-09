@@ -1,0 +1,35 @@
+import unittest
+from datetime import datetime, timezone
+from unittest.mock import patch
+
+from api.providers.open_meteo import _fetch_weather_chunk
+
+
+class OpenMeteoTests(unittest.TestCase):
+    @patch("api.providers.open_meteo.get_json")
+    def test_converts_precipitation_and_snowfall_to_inches_per_hour(self, get_json):
+        get_json.return_value = {
+            "hourly": {
+                "time": ["2026-12-10T12:00"],
+                "wind_speed_10m": [35],
+                "rain": [20.32],
+                "showers": [5.08],
+                "snowfall": [2.54],
+            }
+        }
+        checkpoints = [
+            {
+                "latitude": 41.88,
+                "longitude": -87.63,
+                "forecast_at": datetime(2026, 12, 10, 12, tzinfo=timezone.utc),
+            }
+        ]
+
+        result = _fetch_weather_chunk(checkpoints)
+
+        self.assertEqual(result[0]["rain_in_hr"], 1)
+        self.assertEqual(result[0]["snow_in_hr"], 1)
+
+
+if __name__ == "__main__":
+    unittest.main()

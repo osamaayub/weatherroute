@@ -1,0 +1,1 @@
+export { analyzeTrip } from "./tripsApi";
