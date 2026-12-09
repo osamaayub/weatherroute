@@ -201,6 +201,7 @@ frontend/
     lib/          Shared HTTP and browser utilities
 .github/
   workflows/      Automated backend and frontend checks
+vercel.json       Vercel Services and public route configuration
 ```
 
 ## Continuous integration
@@ -229,6 +230,18 @@ Set-Location frontend
 npm run typecheck
 npm run build
 ```
+
+## Deploying to Vercel
+
+The root `vercel.json` configures two Vercel Services: the Vite frontend and the Django WSGI backend. `/api/*` requests are routed to Django; all other requests go to the frontend. Vercel Services are currently a beta feature. See the [Vercel Services documentation](https://vercel.com/docs/services) and [Django deployment guide](https://vercel.com/docs/frameworks/full-stack/django).
+
+1. Import `osamaayub/weatherroute` into Vercel and keep the project root set to the repository root. Do not select `frontend/` or `backend/` as the project's root directory.
+2. Before deploying, add `DJANGO_SECRET_KEY` as a Vercel environment variable for Production and Preview. Generate a value locally with `python -c "import secrets; print(secrets.token_urlsafe(50))"` and enter it directly in Vercel; do not commit it or paste it into chat.
+3. Enable Vercel system environment variables so Django can allow the deployment host. If you use a custom domain, add its hostname to `DJANGO_ALLOWED_HOSTS` as a comma-separated value (hostnames only, no scheme).
+4. Deploy from the Vercel dashboard or run `npx vercel@latest` from the repository root after authenticating and linking the project.
+5. Verify the deployment at `/api/health/`, then submit a sample trip and confirm both route results and map assets load.
+
+On Vercel, `DEBUG` defaults to `False`; Django refuses to start without `DJANGO_SECRET_KEY` in that mode. The frontend calls the same-origin `/api` path, so no public backend URL or CORS configuration is needed. The backend uses in-memory SQLite only and does not persist trips. Function duration and public provider rate limits still apply.
 
 ## Troubleshooting
 
