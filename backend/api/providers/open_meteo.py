@@ -1,7 +1,11 @@
 import urllib.parse
 from datetime import timedelta, timezone
+from threading import BoundedSemaphore
 
 from .common import ProviderError, get_json
+
+
+_WEATHER_REQUEST_LIMIT = BoundedSemaphore(1)
 
 
 def _fetch_weather_chunk(checkpoints):
@@ -17,7 +21,8 @@ def _fetch_weather_chunk(checkpoints):
             "timezone": "UTC",
         }
     )
-    data = get_json(f"https://api.open-meteo.com/v1/forecast?{query}")
+    with _WEATHER_REQUEST_LIMIT:
+        data = get_json(f"https://api.open-meteo.com/v1/forecast?{query}")
     if isinstance(data, dict):
         data = [data]
     if not isinstance(data, list) or len(data) != len(checkpoints):
@@ -62,9 +67,9 @@ def _fetch_weather_chunk(checkpoints):
 
 
 def fetch_weather(checkpoints):
-    from concurrent.futures import ThreadPoolExecutor
-
     chunks = [checkpoints[start : start + 40] for start in range(0, len(checkpoints), 40)]
-    with ThreadPoolExecutor(max_workers=min(4, len(chunks))) as executor:
-        chunk_results = list(executor.map(_fetch_weather_chunk, chunks))
-    return [point for chunk in chunk_results for point in chunk]
+    return [
+        point
+        for chunk in chunks
+        for point in _fetch_weather_chunk(chunk)
+    ]

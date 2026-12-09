@@ -42,7 +42,7 @@ class OsrmRouteTests(unittest.TestCase):
 
         self.assertEqual(len(routes), 3)
         self.assertIs(routes[2], self.third_route)
-        self.assertEqual(get_json.call_count, 4)
+        self.assertEqual(get_json.call_count, 2)
 
     @patch("api.providers.osrm.get_json")
     def test_returns_three_initial_alternatives_without_fallback(self, get_json):
@@ -94,7 +94,7 @@ class OsrmRouteTests(unittest.TestCase):
 
         self.assertEqual(len(routes), 3)
         self.assertIs(routes[2], self.third_route)
-        self.assertEqual(get_json.call_count, 7)
+        self.assertEqual(get_json.call_count, 5)
 
     def test_accepts_meaningfully_distinct_short_trip_routes(self):
         primary = make_route([[0, 0], [0.15, 0], [0.3, 0]], 21)

@@ -1,6 +1,5 @@
 import math
 import urllib.parse
-from concurrent.futures import ThreadPoolExecutor
 
 from .common import ProviderError, get_json
 
@@ -10,7 +9,6 @@ ROUTE_SAMPLE_FRACTIONS = tuple(index / 10 for index in range(1, 10))
 FALLBACK_WAYPOINT_FRACTIONS = (0.2, 0.4, 0.6, 0.8)
 FALLBACK_OFFSET_FACTORS = (0.05, 0.15, 0.3)
 FALLBACK_MAX_OFFSET_MILES = 100
-FALLBACK_BATCH_SIZE = 3
 MAX_FALLBACK_WAYPOINTS = (
     len(FALLBACK_WAYPOINT_FRACTIONS) * len(FALLBACK_OFFSET_FACTORS) * 2
 )
@@ -202,37 +200,20 @@ def fetch_routes(origin, destination):
                 return routes
 
     waypoints = _fallback_waypoints(origin, destination)
-    provider_errors = []
-    for start in range(0, len(waypoints), FALLBACK_BATCH_SIZE):
-        batch = waypoints[start : start + FALLBACK_BATCH_SIZE]
-        with ThreadPoolExecutor(max_workers=len(batch)) as executor:
-            futures = [
-                executor.submit(
-                    _fetch_route_via_waypoint,
-                    origin,
-                    destination,
-                    waypoint,
-                )
-                for waypoint in batch
-            ]
-            for future in futures:
-                try:
-                    candidates = future.result()
-                except ProviderError as error:
-                    provider_errors.append(error)
-                    continue
+    for waypoint in waypoints:
+        try:
+            candidates = _fetch_route_via_waypoint(origin, destination, waypoint)
+        except ProviderError as error:
+            raise ProviderError(
+                f"Waypoint route lookup failed: {error}"
+            ) from error
 
-                for candidate in candidates:
-                    if _is_distinct_route(candidate, routes):
-                        routes.append(candidate)
-                        if len(routes) == 3:
-                            return routes
+        for candidate in candidates:
+            if _is_distinct_route(candidate, routes):
+                routes.append(candidate)
+                if len(routes) == 3:
+                    return routes
 
-    if provider_errors:
-        raise ProviderError(
-            "The routing provider could not find three distinct routes for this trip. "
-            f"Waypoint searches also failed: {provider_errors[-1]}"
-        ) from provider_errors[-1]
     raise ProviderError(
         "The routing provider could not find three distinct routes for this trip."
     )

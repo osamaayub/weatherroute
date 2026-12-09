@@ -1,5 +1,4 @@
 import math
-from concurrent.futures import ThreadPoolExecutor
 from datetime import timedelta
 
 from api.domain import classify_weather, summarize_route
@@ -259,20 +258,17 @@ def analyze_trip_data(
     origin_point = geocode_place(origin)
     destination_point = geocode_place(destination)
     routes = fetch_routes(origin_point, destination_point)
-    with ThreadPoolExecutor(max_workers=min(3, len(routes))) as executor:
-        futures = [
-            executor.submit(
-                _prepare_route,
-                route,
-                index,
-                departure_at,
-                interval_miles,
-                forecast_offset_hours,
-                load_weight_lb,
-            )
-            for index, route in enumerate(routes)
-        ]
-        analyzed_routes = [future.result() for future in futures]
+    analyzed_routes = [
+        _prepare_route(
+            route,
+            index,
+            departure_at,
+            interval_miles,
+            forecast_offset_hours,
+            load_weight_lb,
+        )
+        for index, route in enumerate(routes)
+    ]
     analyzed_routes.sort(key=_recommendation_key)
     if analyzed_routes:
         analyzed_routes[0]["recommended"] = True

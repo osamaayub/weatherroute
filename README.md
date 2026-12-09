@@ -84,6 +84,8 @@ The first route in that ordering is marked as recommended. This is a determinist
 
 Open-Meteo returns wind in mph when requested, liquid precipitation in millimeters, and snowfall in centimeters. The backend combines rain and showers, converts liquid precipitation to inches per hour, converts snowfall to inches per hour, and applies the risk thresholds to those normalized values.
 
+Weather requests are serialized within each application instance to avoid self-generated bursts against the public forecast API. HTTP `429` responses are retried up to two times with bounded delays; persistent rate limits are returned as explicit provider errors. This per-instance protection cannot coordinate across multiple serverless instances.
+
 ## Data providers and privacy
 
 | Provider | Use |
@@ -256,7 +258,7 @@ Use this sequence to isolate the failing layer before changing code:
 |---|---|---|
 | Browser reports a fetch/network error | Django is stopped, or the Vite proxy cannot reach port `8000`. | Start Django from `backend` with `python manage.py runserver 127.0.0.1:8000`. Confirm `/api/health/` responds, then retry in the browser. If using another backend port, update the proxy in `frontend/vite.config.ts` to match. |
 | API returns `400` | Invalid trip input, an unrecognized location, or no drivable route. | Check both locations, departure time, positive load weight, and an interval of 10, 25, or 50 miles. Try a more specific city/state or another endpoint if geocoding/routing cannot resolve the request. |
-| API returns `502` | Routing or weather provider timeout, outage, unavailable forecast, or insufficient distinct routes. | Check internet access and provider availability/usage policies. Wait briefly before retrying; for a forecast-window error, choose a departure or forecast offset supported by the available data. The app intentionally does not generate synthetic results. |
+| API returns `502` | Routing or weather provider timeout, outage, unavailable forecast, persistent rate limiting (`429`), or insufficient distinct routes. | Check internet access and provider availability/usage policies. Rate limits receive bounded automatic retries; if they persist, wait briefly before retrying. For a forecast-window error, choose a departure or forecast offset supported by the available data. The app intentionally does not generate synthetic results. |
 | Map tiles are blank or incomplete | OpenStreetMap tile service or browser network access is unavailable. | Check the browser network panel and internet connection. Route analysis may still succeed independently of map tile loading. |
 | CI fails on a pull request or push | A backend test/check, frontend type check, or build failed. | Open the failing GitHub Actions job, reproduce its command from [Validation](#validation), fix the first failure, and push the update. |
 | Dependencies fail to install | Package registry/network issue or local dependency state is stale. | Confirm registry access. For frontend installs, retry `npm ci` from `frontend`; it recreates dependencies from the committed lockfile. For Python, activate the backend virtual environment and rerun `python -m pip install -r requirements.txt`. |
