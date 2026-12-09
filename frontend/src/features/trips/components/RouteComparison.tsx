@@ -106,11 +106,6 @@ function RouteComparisonComponent({
           />
         ))}
       </div>
-      {routes.length < 3 && (
-        <p className="provider-note">
-          The routing provider returned {routes.length} viable alternatives for this trip.
-        </p>
-      )}
 
       {selectedRoute && (
         <div className="selected-detail mt-4">

@@ -21,7 +21,7 @@ WeatherRoute is a full-stack decision-support demo for comparing truck routes us
 ## Capabilities
 
 - Collects origin, destination, departure date/time, load weight, and checkpoint interval.
-- Requests up to three driving alternatives. When the routing provider returns fewer, the backend tries distinct waypoint routes instead of duplicating a route.
+- Returns exactly three distinct driving routes on success. If the routing provider returns fewer or duplicate alternatives, the backend searches an expanded, bounded set of waypoint routes rather than duplicating a route.
 - Samples hourly wind, rain, and snowfall forecasts at 10-, 25-, or 50-mile route checkpoints, using the estimated arrival time at each checkpoint.
 - Applies the assessment's weather thresholds and load-dependent wind rules.
 - Ranks routes by severe-risk miles, high-risk miles, average risk, then travel duration.
@@ -93,7 +93,7 @@ Open-Meteo returns wind in mph when requested, liquid precipitation in millimete
 | [Open-Meteo](https://open-meteo.com/) | Supplies hourly wind, rain, showers, and snowfall forecasts. |
 | [OpenStreetMap](https://www.openstreetmap.org/) | Supplies map tiles and map data attribution. |
 
-The demo uses public provider endpoints and does not require API keys. Provider availability, coverage, rate limits, acceptable-use policies, and forecast horizons apply. The routing service may be unable to produce three distinct paths for some endpoint pairs; in that case the API returns a provider error rather than inventing duplicate alternatives.
+The demo uses public provider endpoints and does not require API keys. Provider availability, coverage, rate limits, acceptable-use policies, and forecast horizons apply. The routing service may be unable to produce three distinct paths for some endpoint pairs; in that case the API returns a provider error rather than inventing duplicate alternatives. No application can produce three valid routes when the endpoints are disconnected, the route is not drivable, or the provider is unavailable.
 
 Trip analysis is stateless: this application has no accounts, saved trips, or trip-history database. It sends endpoint text and route coordinates to the providers listed above as needed to fulfill a request. Django's SQLite configuration is in-memory and is not used to persist trips.
 

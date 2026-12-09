@@ -111,7 +111,7 @@ function EmptyMapMessage({
       ) : (
         <>
           <h2>Your route, with the weather in view</h2>
-          <p>Enter a trip to compare up to three routes before you roll.</p>
+          <p>Enter a trip to compare three distinct routes before you roll.</p>
           <span className="map-hint">Routes · checkpoint forecasts · road risk</span>
         </>
       )}

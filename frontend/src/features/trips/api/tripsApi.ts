@@ -7,6 +7,7 @@ function isTripAnalysis(value: unknown): value is TripAnalysis {
   }
   return (
     Array.isArray(value.routes) &&
+    value.routes.length === 3 &&
     "origin_label" in value &&
     typeof value.origin_label === "string" &&
     "destination_label" in value &&

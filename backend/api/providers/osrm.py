@@ -7,6 +7,13 @@ from .common import ProviderError, get_json
 
 MILES_PER_METER = 1 / 1609.344
 ROUTE_SAMPLE_FRACTIONS = tuple(index / 10 for index in range(1, 10))
+FALLBACK_WAYPOINT_FRACTIONS = (0.2, 0.4, 0.6, 0.8)
+FALLBACK_OFFSET_FACTORS = (0.05, 0.15, 0.3)
+FALLBACK_MAX_OFFSET_MILES = 100
+FALLBACK_BATCH_SIZE = 3
+MAX_FALLBACK_WAYPOINTS = (
+    len(FALLBACK_WAYPOINT_FRACTIONS) * len(FALLBACK_OFFSET_FACTORS) * 2
+)
 
 
 def _haversine_miles(first, second):
@@ -71,7 +78,7 @@ def _is_distinct_route(candidate, existing_routes):
         return False
 
     candidate_miles = float(candidate.get("distance", 0)) * MILES_PER_METER
-    minimum_separation_miles = max(5, min(15, candidate_miles * 0.015))
+    minimum_separation_miles = max(0.5, min(15, candidate_miles * 0.015))
     for existing in existing_routes:
         existing_samples = _sample_route(existing)
         if not existing_samples:
@@ -94,10 +101,10 @@ def _fallback_waypoints(origin, destination):
     longitude2 = float(destination["longitude"])
     latitude2 = float(destination["latitude"])
     middle_latitude = (latitude1 + latitude2) / 2
-    middle_longitude = (longitude1 + longitude2) / 2
+    longitude_delta = (longitude2 - longitude1 + 180) % 360 - 180
     longitude_scale = max(abs(math.cos(math.radians(middle_latitude))), 0.000001)
 
-    east_delta = (longitude2 - longitude1) * longitude_scale
+    east_delta = longitude_delta * longitude_scale
     north_delta = latitude2 - latitude1
     direct_distance = _haversine_miles(
         (longitude1, latitude1),
@@ -109,22 +116,38 @@ def _fallback_waypoints(origin, destination):
 
     perpendicular_east = -north_delta / vector_length
     perpendicular_north = east_delta / vector_length
-    side_offset = min(80, max(10, direct_distance * 0.12))
-    offsets = (-side_offset, side_offset, -side_offset * 1.5, side_offset * 1.5)
+    offsets = sorted(
+        {
+            max(
+                1,
+                min(
+                    FALLBACK_MAX_OFFSET_MILES,
+                    direct_distance * factor,
+                ),
+            )
+            for factor in FALLBACK_OFFSET_FACTORS
+        }
+    )
 
     waypoints = []
-    for fraction in (0.25, 0.5, 0.75):
+    seen = set()
+    for fraction in FALLBACK_WAYPOINT_FRACTIONS:
         base_latitude = latitude1 + (latitude2 - latitude1) * fraction
-        base_longitude = longitude1 + (longitude2 - longitude1) * fraction
-        for offset in offsets:
-            latitude = base_latitude + perpendicular_north * offset / 69
-            longitude = (
-                base_longitude
-                + perpendicular_east * offset / (69 * longitude_scale)
-            )
-            if -90 < latitude < 90:
-                waypoints.append((longitude, latitude))
-    return waypoints
+        base_longitude = longitude1 + longitude_delta * fraction
+        for offset_miles in offsets:
+            for side in (-1, 1):
+                offset = offset_miles * side
+                latitude = base_latitude + perpendicular_north * offset / 69
+                longitude = (
+                    base_longitude
+                    + perpendicular_east * offset / (69 * longitude_scale)
+                    + 180
+                ) % 360 - 180
+                waypoint = (round(longitude, 6), round(latitude, 6))
+                if -90 < latitude < 90 and waypoint not in seen:
+                    seen.add(waypoint)
+                    waypoints.append(waypoint)
+    return waypoints[:MAX_FALLBACK_WAYPOINTS]
 
 
 def _fetch_route_via_waypoint(origin, destination, waypoint):
@@ -171,33 +194,45 @@ def fetch_routes(origin, destination):
     if data.get("code") != "Ok" or not data.get("routes"):
         raise ValueError("No drivable routes were found between those locations.")
 
-    routes = data["routes"][:3]
-    if len(routes) >= 3:
-        return routes
+    routes = []
+    for route in data["routes"]:
+        if _is_distinct_route(route, routes):
+            routes.append(route)
+            if len(routes) == 3:
+                return routes
 
     waypoints = _fallback_waypoints(origin, destination)
-    for start in range(0, len(waypoints), 3):
-        batch = waypoints[start : start + 3]
+    provider_errors = []
+    for start in range(0, len(waypoints), FALLBACK_BATCH_SIZE):
+        batch = waypoints[start : start + FALLBACK_BATCH_SIZE]
         with ThreadPoolExecutor(max_workers=len(batch)) as executor:
-            route_batches = list(
-                executor.map(
-                    lambda waypoint: _fetch_route_via_waypoint(
-                        origin,
-                        destination,
-                        waypoint,
-                    ),
-                    batch,
+            futures = [
+                executor.submit(
+                    _fetch_route_via_waypoint,
+                    origin,
+                    destination,
+                    waypoint,
                 )
-            )
+                for waypoint in batch
+            ]
+            for future in futures:
+                try:
+                    candidates = future.result()
+                except ProviderError as error:
+                    provider_errors.append(error)
+                    continue
 
-        for candidate in (
-            route for route_batch in route_batches for route in route_batch
-        ):
-            if _is_distinct_route(candidate, routes):
-                routes.append(candidate)
-                if len(routes) == 3:
-                    return routes
+                for candidate in candidates:
+                    if _is_distinct_route(candidate, routes):
+                        routes.append(candidate)
+                        if len(routes) == 3:
+                            return routes
 
+    if provider_errors:
+        raise ProviderError(
+            "The routing provider could not find three distinct routes for this trip. "
+            f"Waypoint searches also failed: {provider_errors[-1]}"
+        ) from provider_errors[-1]
     raise ProviderError(
         "The routing provider could not find three distinct routes for this trip."
     )
