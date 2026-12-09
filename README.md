@@ -13,7 +13,9 @@ WeatherRoute is a full-stack decision-support demo for comparing truck routes us
 - [Quick start](#quick-start)
 - [HTTP API](#http-api)
 - [Project layout](#project-layout)
+- [Continuous integration](#continuous-integration)
 - [Validation](#validation)
+- [Troubleshooting](#troubleshooting)
 - [Production considerations](#production-considerations)
 
 ## Capabilities
@@ -197,7 +199,18 @@ frontend/
       trips/      Forms, route comparison, API client, and types
     hooks/        Shared React hooks
     lib/          Shared HTTP and browser utilities
+.github/
+  workflows/      Automated backend and frontend checks
 ```
+
+## Continuous integration
+
+The GitHub Actions workflow at `.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch. It keeps backend and frontend validation in separate jobs:
+
+- **Backend:** Django tests and configuration checks on Python 3.10 and 3.12.
+- **Frontend:** TypeScript type checking and production builds on Node.js 18 and 20.
+
+A failed job blocks a green CI result; open the failed job in the GitHub Actions tab and inspect the first failing step. This workflow validates code only. It does not deploy the application or perform live availability checks against external providers.
 
 ## Validation
 
@@ -216,6 +229,26 @@ Set-Location frontend
 npm run typecheck
 npm run build
 ```
+
+## Troubleshooting
+
+Use this sequence to isolate the failing layer before changing code:
+
+1. **Check the API process.** Open `http://127.0.0.1:8000/api/health/`. A `200` response confirms Django is running; it does not verify external provider availability.
+2. **Check the frontend process.** Confirm the Vite URL is open and both Vite and Django terminals are still running.
+3. **Inspect the failure surface.** Read the message in the UI, the Django terminal output, and the browser's developer-console/network panel. The API returns structured errors rather than substituting fake route or weather data.
+4. **Classify and recover** using the table below. Avoid repeated rapid retries against public providers.
+
+| Symptom | Likely cause | Recovery |
+|---|---|---|
+| Browser reports a fetch/network error | Django is stopped, or the Vite proxy cannot reach port `8000`. | Start Django from `backend` with `python manage.py runserver 127.0.0.1:8000`. Confirm `/api/health/` responds, then retry in the browser. If using another backend port, update the proxy in `frontend/vite.config.ts` to match. |
+| API returns `400` | Invalid trip input, an unrecognized location, or no drivable route. | Check both locations, departure time, positive load weight, and an interval of 10, 25, or 50 miles. Try a more specific city/state or another endpoint if geocoding/routing cannot resolve the request. |
+| API returns `502` | Routing or weather provider timeout, outage, unavailable forecast, or insufficient distinct routes. | Check internet access and provider availability/usage policies. Wait briefly before retrying; for a forecast-window error, choose a departure or forecast offset supported by the available data. The app intentionally does not generate synthetic results. |
+| Map tiles are blank or incomplete | OpenStreetMap tile service or browser network access is unavailable. | Check the browser network panel and internet connection. Route analysis may still succeed independently of map tile loading. |
+| CI fails on a pull request or push | A backend test/check, frontend type check, or build failed. | Open the failing GitHub Actions job, reproduce its command from [Validation](#validation), fix the first failure, and push the update. |
+| Dependencies fail to install | Package registry/network issue or local dependency state is stale. | Confirm registry access. For frontend installs, retry `npm ci` from `frontend`; it recreates dependencies from the committed lockfile. For Python, activate the backend virtual environment and rerun `python -m pip install -r requirements.txt`. |
+
+If a provider remains unavailable, do not treat an old result as a current forecast. Retry after the provider recovers or use another trip/departure time; this demo has no provider failover or persistent result cache.
 
 ## Production considerations
 
