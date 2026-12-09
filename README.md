@@ -1,98 +1,231 @@
 # WeatherRoute
 
-WeatherRoute compares truck routes using the forecast along the road, the estimated arrival time at each checkpoint, and the vehicle's load weight. The project is a React + Django demo; trip details are processed for the request and are not saved.
+WeatherRoute is a full-stack decision-support demo for comparing truck routes using forecast weather, estimated checkpoint arrival times, and cargo weight. It generates route alternatives, evaluates weather risk along each route, and presents the comparison on an interactive map.
 
-## Run locally
+> **Scope:** This project is an assessment/demo application, not a safety-certified dispatch system. Forecasts and routes depend on third-party data and must not be treated as operational guarantees.
 
-Requirements: Python 3.10+ and Node.js 18+.
+## Contents
 
-In one terminal:
+- [Capabilities](#capabilities)
+- [Architecture](#architecture)
+- [Risk and recommendation model](#risk-and-recommendation-model)
+- [Data providers and privacy](#data-providers-and-privacy)
+- [Quick start](#quick-start)
+- [HTTP API](#http-api)
+- [Project layout](#project-layout)
+- [Validation](#validation)
+- [Production considerations](#production-considerations)
 
-```powershell
-cd backend
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
-pip install -r requirements.txt
-python manage.py runserver
+## Capabilities
+
+- Collects origin, destination, departure date/time, load weight, and checkpoint interval.
+- Requests up to three driving alternatives. When the routing provider returns fewer, the backend tries distinct waypoint routes instead of duplicating a route.
+- Samples hourly wind, rain, and snowfall forecasts at 10-, 25-, or 50-mile route checkpoints, using the estimated arrival time at each checkpoint.
+- Applies the assessment's weather thresholds and load-dependent wind rules.
+- Ranks routes by severe-risk miles, high-risk miles, average risk, then travel duration.
+- Displays route geometry, checkpoint conditions and ETAs, route summaries, turn-by-turn directions, and a risk-colored weather corridor on a Leaflet map.
+- Provides a 0–48-hour forecast offset slider. Changing the offset shifts the weather sampling time while retaining the estimated route ETAs.
+
+## Architecture
+
+```mermaid
+flowchart LR
+    Browser["React + TypeScript UI"] -->|"POST /api/trips/analyze/"| Django["Django API"]
+    Django --> Analysis["Trip analysis service"]
+    Analysis --> Geocoding["Nominatim geocoding"]
+    Analysis --> Routing["OSRM routing"]
+    Analysis --> Weather["Open-Meteo forecasts"]
+    Analysis --> Risk["Risk classification and route ranking"]
+    Risk --> Django
+    Django -->|"Routes, checkpoints, summaries"| Browser
+    Browser --> Map["Leaflet map and heatmap"]
 ```
 
-In another terminal:
+### Request lifecycle
+
+1. The browser validates the form and sends a JSON trip request to Django.
+2. Django validates and normalizes the inputs, then geocodes the endpoints.
+3. The routing provider returns driving routes; the backend attempts waypoint alternatives if needed and filters geometrically similar routes.
+4. For each route, the service estimates checkpoint positions and ETAs from routing-step durations. It then requests hourly weather for those coordinates and arrival times.
+5. The domain layer classifies checkpoint risk, assigns each checkpoint's risk to the following road segment, calculates route summaries, and sorts the results.
+6. The browser renders the returned routes, risk corridors, summaries, checkpoints, and directions.
+
+The map is loaded on demand after route results are available. The project uses TypeScript for the frontend and separates React app composition, trip features, map features, and shared utilities. Django separates HTTP validation, domain rules, orchestration, and external providers.
+
+## Risk and recommendation model
+
+The highest risk among wind, rain, and snow determines a checkpoint's classification.
+
+| Condition | Low | Moderate | High | Severe | No Travel |
+|---|---:|---:|---:|---:|---:|
+| Wind | `<25 mph` | `25–<35 mph` | `35–<45 mph` | `45–<55 mph`* | `≥55 mph`* |
+| Rain | `<0.10 in/hr` | `0.10–<0.25` | `0.25–<0.50` | `0.50–1.00` | `>1.00 in/hr` |
+| Snow | `<0.5 in/hr` | `0.5–<1.0` | `1.0–<2.0` | `2.0–3.0` | `>3.0 in/hr` |
+
+Wind load adjustments:
+
+- At `≥55 mph`, classify as **No Travel** for every load.
+- At `45–<55 mph`, classify as **No Travel** when load is greater than 30,000 lb; otherwise classify as **Severe**.
+- At `35–<45 mph`, classify as **Severe** when load is greater than 40,000 lb; otherwise classify as **High**.
+- Below 35 mph, use the base wind bands in the table.
+
+The route summary assigns each checkpoint's risk to the miles up to the next checkpoint. Average risk is distance-weighted on a 0–4 scale: Low `0`, Moderate `1`, High `2`, Severe `3`, No Travel `4`.
+
+Routes are sorted lexicographically by:
+
+1. Fewest severe-risk miles.
+2. Fewest high-risk miles.
+3. Lowest distance-weighted average risk.
+4. Shortest estimated travel duration.
+
+The first route in that ordering is marked as recommended. This is a deterministic implementation of the assessment's priorities, not a substitute for driver or dispatcher judgment.
+
+Open-Meteo returns wind in mph when requested, liquid precipitation in millimeters, and snowfall in centimeters. The backend combines rain and showers, converts liquid precipitation to inches per hour, converts snowfall to inches per hour, and applies the risk thresholds to those normalized values.
+
+## Data providers and privacy
+
+| Provider | Use |
+|---|---|
+| [Nominatim](https://nominatim.openstreetmap.org/) | Geocodes origin and destination text. |
+| [OSRM](https://project-osrm.org/) | Returns driving routes, route geometry, durations, and directions. |
+| [Open-Meteo](https://open-meteo.com/) | Supplies hourly wind, rain, showers, and snowfall forecasts. |
+| [OpenStreetMap](https://www.openstreetmap.org/) | Supplies map tiles and map data attribution. |
+
+The demo uses public provider endpoints and does not require API keys. Provider availability, coverage, rate limits, acceptable-use policies, and forecast horizons apply. The routing service may be unable to produce three distinct paths for some endpoint pairs; in that case the API returns a provider error rather than inventing duplicate alternatives.
+
+Trip analysis is stateless: this application has no accounts, saved trips, or trip-history database. It sends endpoint text and route coordinates to the providers listed above as needed to fulfill a request. Django's SQLite configuration is in-memory and is not used to persist trips.
+
+## Quick start
+
+### Prerequisites
+
+- Python 3.10 or later.
+- Node.js 18 or later and npm.
+- Internet access to reach the geocoding, routing, and weather providers.
+
+### 1. Start the Django API
+
+From the repository root, open a terminal:
+
+**Windows PowerShell**
 
 ```powershell
+Set-Location backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+python -m pip install -r requirements.txt
+python manage.py runserver 127.0.0.1:8000
+```
+
+**macOS/Linux**
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python manage.py runserver 127.0.0.1:8000
+```
+
+### 2. Start the frontend
+
+In a second terminal, from the repository root:
+
+```bash
 cd frontend
-npm install
+npm ci
 npm run dev
 ```
 
-Keep both processes running. Open the Vite URL printed in the second terminal. Vite proxies `/api` requests to Django at `http://127.0.0.1:8000`; if Django is stopped, trip analysis cannot reach the API.
+Open the local URL printed by Vite. Its development server proxies `/api` requests to Django at `http://127.0.0.1:8000`; both processes must remain running.
 
-## Project structure
+No environment file is required for local development. The Vite proxy target is configured in `frontend/vite.config.ts`.
 
-```text
-frontend/
-  src/
-    app/                  # App composition and page-level panels
-      index.ts            # App barrel exports
-    hooks/                # Shared React hooks
-      index.ts
-    lib/                  # Shared HTTP and browser utilities
-      index.ts
-    features/
-      map/                # Leaflet map components
-        index.ts
-      trips/              # Trip form, comparison, state, API, and types
-        api/
-        components/
-        hooks/
-        utils/
-        index.ts
-    main.tsx
-backend/
-  weatherroute/            # Django project configuration and URL mounting
-  api/
-    domain/                # Weather risk rules and route scoring
-    providers/             # Geocoding, routing, and forecast integrations
-    services/              # Trip analysis orchestration
-    tests/
-    serializers.py         # HTTP input validation
-    views.py               # Thin HTTP endpoints
+## HTTP API
+
+### `GET /api/health/`
+
+Returns `{"status":"ok"}` when the Django process is available.
+
+### `POST /api/trips/analyze/`
+
+Request body:
+
+| Field | Type | Constraints |
+|---|---|---|
+| `origin` | string | Required location text. |
+| `destination` | string | Required location text. |
+| `departure_at` | ISO 8601 string | Required; a timezone is recommended. Naive timestamps are interpreted as UTC. |
+| `load_weight_lb` | number | Greater than 0 and no more than 200,000 lb. |
+| `interval_miles` | integer | `10`, `25`, or `50`. |
+| `forecast_offset_hours` | integer | `0` through `48`; defaults to `0`. |
+
+Example:
+
+```json
+{
+  "origin": "Chicago, IL",
+  "destination": "Denver, CO",
+  "departure_at": "2026-12-10T14:00:00Z",
+  "load_weight_lb": 42000,
+  "interval_miles": 25,
+  "forecast_offset_hours": 0
+}
 ```
 
-Frontend folders expose their public imports from `index.ts` barrel files. Backend Python packages use `__init__.py` exports where a package has a public interface. The backend separates request validation, domain rules, trip orchestration, and external providers.
+Successful responses include the normalized endpoint labels, checkpoint interval, forecast offset, and ranked routes. Each route includes its distance, duration, ETA, GeoJSON coordinate pairs (`[longitude, latitude]`), checkpoints, directions, risk summary, and recommendation flag. See `frontend/src/features/trips/types.ts` for the shared response model.
 
-Styling uses Tailwind CSS utilities, with `styles.css` reserved for map-specific styling and reusable visual details.
+The API returns `400` for invalid input, unresolvable locations, or when no drivable route is found. It returns `502` for upstream failures, unavailable forecast data, or when the routing provider cannot supply three distinct routes. Provider errors are surfaced to the client rather than replaced with synthetic results.
 
-The route map and its styles are loaded on demand after route results arrive. The UI uses system fonts to avoid blocking on a font CDN. Static HTML includes page title/description, social sharing metadata, WebApplication structured data, a favicon, and a robots file. After hosting, add the real canonical URL, social preview image, and sitemap URL to the metadata/robots file.
+## Project layout
 
-## Data providers
+```text
+backend/
+  api/
+    domain/       Risk classification and route summaries
+    providers/    Geocoding, routing, and weather integrations
+    services/     Trip-analysis orchestration
+    tests/        Backend unit and API tests
+    serializers.py
+    views.py
+  weatherroute/   Django configuration and URL mounting
+frontend/
+  src/
+    app/          Page composition and map panel
+    features/
+      map/        Leaflet route and heatmap components
+      trips/      Forms, route comparison, API client, and types
+    hooks/        Shared React hooks
+    lib/          Shared HTTP and browser utilities
+```
 
-- **Nominatim / OpenStreetMap** geocodes origin and destination.
-- **OSRM** requests up to three driving alternatives. A provider can return fewer alternatives for a particular origin/destination pair.
-- **Open-Meteo** provides hourly wind, precipitation, and snowfall forecasts. Weather is requested in batches for route checkpoints.
-- **OpenStreetMap** supplies the map tiles.
+## Validation
 
-These public services need no API keys for a demo, but they require an internet connection and have their own usage policies and availability limits. Replace or self-host the providers before production use.
-
-The trip analysis is stateless: there are no user accounts, saved trips, or trip-history database. Django exposes the API and performs route/weather integration and risk scoring; it does not persist trip data. Its SQLite configuration is in-memory only, to satisfy Django's database setting without creating a database file.
-
-## Risk and recommendation behavior
-
-Wind boundaries are interpreted as `<25`, `25–<35`, `35–<45`, `45–<55`, and `≥55 mph`. Rain and snow ranges use inclusive lower bounds, with the listed severe upper bound included; No Travel begins above 1.00 in/hr rain or 3.00 in/hr snow. The load-based wind rules are applied after the base wind bands.
-
-Open-Meteo rain and showers (mm) are combined as liquid precipitation, and snowfall (cm) is kept separate; both are converted to inches per hour before classification. Each checkpoint's risk is the highest of wind, rain, and snow risk. A checkpoint's risk is assigned to the road miles until the next checkpoint, so route totals account for the final partial interval. Routes are ranked by severe miles, high miles, average risk, and travel time, in that order. The forecast slider shifts the weather sampling time while preserving each checkpoint's route ETA. The map heatmap colors each road corridor by checkpoint risk for all available routes, and clicking any checkpoint shows that route's weather and ETA. Map overlays show the summary for every route; selecting one emphasizes it and updates the comparison panel. The selected route's OSRM turn-by-turn directions appear in the route comparison panel.
-
-## Tests
+Run the backend tests and Django configuration check:
 
 ```powershell
-cd backend
+Set-Location backend
 python manage.py test api
 python manage.py check
 ```
 
-Frontend type-check and production build:
+Run the frontend type check and production build:
 
 ```powershell
-cd frontend
+Set-Location frontend
 npm run typecheck
 npm run build
 ```
+
+## Production considerations
+
+This repository is configured for local development and assessment use, not production deployment. Before deploying:
+
+- Set `DEBUG=False`, load a unique Django `SECRET_KEY` from a secret manager, and configure `ALLOWED_HOSTS` for the deployment.
+- Configure HTTPS, CORS/CSRF policy, request limits, provider timeouts, observability, and appropriate error handling.
+- Confirm each provider's current usage policy and capacity; public demo endpoints are not a production service-level guarantee.
+- Add an explicit deployment configuration, production server, and health monitoring for the chosen hosting platform.
+- Add the production canonical URL, social preview image, sitemap, and robots policy to the frontend metadata.
+- Reassess whether trip data retention, authentication, or a persistent database is required by the product's privacy and operational requirements.
+
+WeatherRoute intentionally has no persistent database today because its current scope does not include users or saved trip history.
