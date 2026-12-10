@@ -1,7 +1,8 @@
 import unittest
 
 from api.domain import classify_weather, summarize_route
-from api.services.trip_analysis import _build_directions, _recommendation_key
+from api.services.route_analysis import _build_directions
+from api.services.trip_analysis import _recommendation_key
 
 
 class ClassifyWeatherTests(unittest.TestCase):

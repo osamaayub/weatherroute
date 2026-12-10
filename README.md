@@ -188,7 +188,7 @@ backend/
   api/
     domain/       Risk classification and route summaries
     providers/    Geocoding, routing, and weather integrations
-    services/     Trip-analysis orchestration
+    services/     Trip orchestration and per-route analysis
     tests/        Backend unit and API tests
     serializers.py
     views.py
