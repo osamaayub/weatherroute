@@ -56,22 +56,22 @@ The map is loaded on demand after route results are available. The project uses 
 
 ## Risk and recommendation model
 
-The highest risk among wind, rain, and snow determines a checkpoint's classification.
+Wind, rain, and snow are classified independently at each checkpoint. The highest of those three classifications is the checkpoint's final risk. Lower bounds are inclusive for Moderate, High, and Severe; the exact top of the Severe band remains Severe where the assessment specifies `1.00 in/hr` rain or `3.0 in/hr` snow.
 
 | Condition | Low | Moderate | High | Severe | No Travel |
 |---|---:|---:|---:|---:|---:|
-| Wind | `<25 mph` | `25–<35 mph` | `35–<45 mph` | `45–<55 mph`* | `≥55 mph`* |
-| Rain | `<0.10 in/hr` | `0.10–<0.25` | `0.25–<0.50` | `0.50–1.00` | `>1.00 in/hr` |
-| Snow | `<0.5 in/hr` | `0.5–<1.0` | `1.0–<2.0` | `2.0–3.0` | `>3.0 in/hr` |
+| Wind | `<25 mph` | `≥25 and <35 mph` | `≥35 and <45 mph` | `≥45 and <55 mph`* | `≥55 mph`* |
+| Rain | `<0.10 in/hr` | `≥0.10 and <0.25 in/hr` | `≥0.25 and <0.50 in/hr` | `≥0.50 and ≤1.00 in/hr` | `>1.00 in/hr` |
+| Snow | `<0.5 in/hr` | `≥0.5 and <1.0 in/hr` | `≥1.0 and <2.0 in/hr` | `≥2.0 and ≤3.0 in/hr` | `>3.0 in/hr` |
 
-Wind load adjustments:
+The wind bands marked `*` are adjusted by load weight as follows:
 
-- At `≥55 mph`, classify as **No Travel** for every load.
-- At `45–<55 mph`, classify as **No Travel** when load is greater than 30,000 lb; otherwise classify as **Severe**.
-- At `35–<45 mph`, classify as **Severe** when load is greater than 40,000 lb; otherwise classify as **High**.
-- Below 35 mph, use the base wind bands in the table.
+- Wind `≥55 mph`: **No Travel**, regardless of load.
+- Wind `≥45 and <55 mph`: **No Travel** when load is `>30,000 lb`; otherwise **Severe**.
+- Wind `≥35 and <45 mph`: **Severe** when load is `>40,000 lb`; otherwise **High**.
+- Wind below `35 mph`: use the base wind bands in the table; load does not change these bands.
 
-The route summary assigns each checkpoint's risk to the miles up to the next checkpoint. Average risk is distance-weighted on a 0–4 scale: Low `0`, Moderate `1`, High `2`, Severe `3`, No Travel `4`.
+The route summary assigns each checkpoint's risk to the road miles from that checkpoint up to the next one. Average risk is distance-weighted on a 0–4 scale: Low `0`, Moderate `1`, High `2`, Severe `3`, No Travel `4`.
 
 Routes are sorted lexicographically by:
 
