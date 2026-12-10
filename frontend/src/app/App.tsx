@@ -29,6 +29,9 @@ function AppComponent() {
     },
     [],
   );
+  const updateDeparture = useCallback((value: string) => {
+    setForm((current) => ({ ...current, departure_at: value }));
+  }, []);
 
   const submitTrip = useCallback(
     (query: TripRequest) => {
@@ -68,6 +71,7 @@ function AppComponent() {
             values={form}
             isLoading={isLoading}
             onChange={updateForm}
+            onDepartureChange={updateDeparture}
             onSubmit={submitTrip}
           />
           {analysis && (

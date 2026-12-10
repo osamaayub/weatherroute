@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useDebouncedValue } from "../../../hooks";
 import { analyzeTrip } from "../api";
+import { cacheTripAnalysis, getCachedTripAnalysis } from "../api/tripAnalysisCache";
 import type { TripAnalysis, TripRequest } from "../types";
 
 interface TripAnalysisState {
@@ -23,6 +24,15 @@ export function useTripAnalysis(forecastOffset: number): TripAnalysisState {
   const runAnalysis = useCallback(
     async (query: TripRequest, offset: number) => {
       requestRef.current?.abort();
+      requestRef.current = null;
+      const cachedAnalysis = getCachedTripAnalysis(query, offset);
+      if (cachedAnalysis) {
+        setAnalysis(cachedAnalysis);
+        setError("");
+        setIsLoading(false);
+        return;
+      }
+
       const controller = new AbortController();
       requestRef.current = controller;
       setIsLoading(true);
@@ -33,6 +43,7 @@ export function useTripAnalysis(forecastOffset: number): TripAnalysisState {
           { ...query, forecast_offset_hours: offset },
           controller.signal,
         );
+        cacheTripAnalysis(query, offset, result);
         setAnalysis(result);
       } catch (requestError: unknown) {
         if (

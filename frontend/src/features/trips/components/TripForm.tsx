@@ -1,10 +1,12 @@
 import { memo, type ChangeEvent, type FormEvent } from "react";
+import { DepartureDateTimePicker } from "./DepartureDateTimePicker";
 import type { TripFormValues, TripRequest } from "../types";
 
 interface TripFormProps {
   values: TripFormValues;
   isLoading: boolean;
   onChange: (event: ChangeEvent<HTMLInputElement | HTMLSelectElement>) => void;
+  onDepartureChange: (value: string) => void;
   onSubmit: (query: TripRequest) => void;
 }
 
@@ -12,6 +14,7 @@ function TripFormComponent({
   values,
   isLoading,
   onChange,
+  onDepartureChange,
   onSubmit,
 }: TripFormProps) {
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -63,17 +66,15 @@ function TripFormComponent({
         </label>
       </div>
 
-      <label className="field departure-field mt-4 flex flex-col gap-2">
-        <span>DEPARTURE</span>
-        <input
-          className="field-control"
-          type="datetime-local"
-          name="departure_at"
+      <div className="mt-4 flex flex-col gap-2">
+        <span className="text-[11px] font-medium tracking-wide text-slate-400">
+          DEPARTURE
+        </span>
+        <DepartureDateTimePicker
           value={values.departure_at}
-          onChange={onChange}
-          required
-        />
-      </label>
+          onChange={onDepartureChange}
+          />
+      </div>
 
       <div className="form-row mt-3 grid grid-cols-2 gap-2.5">
         <label className="field flex min-w-0 flex-col gap-2">
