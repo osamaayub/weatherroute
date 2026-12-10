@@ -104,7 +104,7 @@ Trip analysis is stateless: this application has no accounts, saved trips, or tr
 ### Prerequisites
 
 - Python 3.10 or later.
-- Node.js 18 or later and npm.
+- Node.js 22 or later and npm.
 - Internet access to reach the geocoding, routing, and weather providers.
 
 ### 1. Start the Django API
@@ -211,7 +211,7 @@ vercel.json       Vercel Services and public route configuration
 The GitHub Actions workflow at `.github/workflows/ci.yml` runs on pushes to `main`, pull requests, and manual dispatch. It keeps backend and frontend validation in separate jobs:
 
 - **Backend:** Django tests and configuration checks on Python 3.10 and 3.12.
-- **Frontend:** TypeScript type checking and production builds on Node.js 18 and 20.
+- **Frontend:** TypeScript type checking and production builds on Node.js 22 and 24.
 
 A failed job blocks a green CI result; open the failed job in the GitHub Actions tab and inspect the first failing step. This workflow validates code only. It does not deploy the application or perform live availability checks against external providers.
 
