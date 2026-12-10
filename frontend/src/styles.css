@@ -28,7 +28,7 @@ body {
 button, input, select { font: inherit; }
 button { color: inherit; }
 
-.app-shell { min-height: 100vh; display: flex; flex-direction: column; }
+.app-shell { height: 100vh; min-height: 560px; display: flex; flex-direction: column; overflow: hidden; }
 .topbar {
   height: 66px;
   flex: 0 0 66px;
@@ -208,6 +208,7 @@ h1 { margin: 0; font: 700 31px/1.12 Manrope, sans-serif; letter-spacing: -1.35px
   .forecast-foot { display: none; }
 }
 @media (max-width: 760px) {
+  .app-shell { height: auto; min-height: 100vh; overflow: visible; }
   .topbar { height: 58px; flex-basis: 58px; padding: 0 17px; }
   .product-label, .topbar-divider { display: none; }
   .workspace { display: flex; flex-direction: column; }
