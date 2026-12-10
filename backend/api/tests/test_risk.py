@@ -38,7 +38,17 @@ class ClassifyWeatherTests(unittest.TestCase):
         summary = summarize_route(checkpoints, 15)
         self.assertEqual(summary["high_miles"], 10)
         self.assertEqual(summary["low_miles"], 5)
-        self.assertEqual(summary["average_risk"], 1.333)
+        self.assertEqual(summary["average_risk"], 2.333)
+
+    def test_all_low_route_has_nonzero_average_risk(self):
+        checkpoints = [
+            {"distance_miles": 0, "risk": "low"},
+            {"distance_miles": 10, "risk": "low"},
+        ]
+
+        summary = summarize_route(checkpoints, 10)
+
+        self.assertEqual(summary["average_risk"], 1)
 
     def test_route_summary_counts_no_travel_as_highest_risk(self):
         checkpoints = [
@@ -51,7 +61,7 @@ class ClassifyWeatherTests(unittest.TestCase):
 
         self.assertEqual(summary["no_travel_miles"], 10)
         self.assertEqual(summary["severe_miles"], 10)
-        self.assertEqual(summary["average_risk"], 3.5)
+        self.assertEqual(summary["average_risk"], 4.5)
         self.assertEqual(summary["dominant_risk"], "no_travel")
 
     def test_no_travel_weather_dominates_other_conditions(self):

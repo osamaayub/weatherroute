@@ -71,7 +71,7 @@ function MapRouteSummaries({
               High {formatNumber(route.summary.high_miles)} · Severe {formatNumber(route.summary.severe_miles)} · No travel {formatNumber(route.summary.no_travel_miles)} mi
             </span>
             <span className="map-route-summary-average">
-              Average risk {route.summary.average_risk.toFixed(2)} / 4
+              Average risk {route.summary.average_risk.toFixed(2)} / 5
             </span>
           </button>
         ))}

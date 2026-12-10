@@ -71,7 +71,7 @@ The wind bands marked `*` are adjusted by load weight as follows:
 - Wind `≥35 and <45 mph`: **Severe** when load is `>40,000 lb`; otherwise **High**.
 - Wind below `35 mph`: use the base wind bands in the table; load does not change these bands.
 
-The route summary assigns each checkpoint's risk to the road miles from that checkpoint up to the next one. Average risk is distance-weighted on a 0–4 scale: Low `0`, Moderate `1`, High `2`, Severe `3`, No Travel `4`.
+The route summary assigns each checkpoint's risk to the road miles from that checkpoint up to the next one. Average risk is distance-weighted on a 1–5 scale: Low `1`, Moderate `2`, High `3`, Severe `4`, No Travel `5`.
 
 Routes are sorted lexicographically by:
 

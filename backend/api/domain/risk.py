@@ -2,7 +2,7 @@ from typing import Literal, Sequence, TypedDict
 
 
 RiskLevel = Literal["low", "moderate", "high", "severe", "no_travel"]
-RISK_RANK = {"low": 0, "moderate": 1, "high": 2, "severe": 3, "no_travel": 4}
+RISK_RANK = {"low": 1, "moderate": 2, "high": 3, "severe": 4, "no_travel": 5}
 
 
 class RiskCheckpoint(TypedDict):
@@ -69,7 +69,7 @@ def summarize_route(
         key=RISK_RANK.get,
         default="low",
     )
-    average_risk = weighted_risk / route_miles if route_miles else 0
+    average_risk = weighted_risk / route_miles if route_miles else RISK_RANK["low"]
     return {
         "low_miles": round(miles_by_risk["low"], 1),
         "moderate_miles": round(miles_by_risk["moderate"], 1),
