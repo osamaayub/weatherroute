@@ -2,7 +2,13 @@ import unittest
 from datetime import datetime, timedelta, timezone
 from unittest.mock import patch
 
+from api.serializers import (
+    ForecastCheckpointRequest,
+    ForecastRouteRequest,
+    TripForecastRequest,
+)
 from api.services.route_analysis import analyze_route
+from api.services.trip_analysis import refresh_trip_forecast_data
 
 
 class TripAnalysisCheckpointTests(unittest.TestCase):
@@ -62,6 +68,67 @@ class TripAnalysisCheckpointTests(unittest.TestCase):
         self.assertEqual(
             [checkpoint["forecast_at"] for checkpoint in result["checkpoints"]],
             [forecast.isoformat() for forecast in expected_forecasts],
+        )
+
+
+class TripForecastRefreshTests(unittest.TestCase):
+    @patch("api.services.trip_analysis.fetch_weather")
+    def test_refresh_batches_weather_and_recalculates_route_recommendations(
+        self,
+        fetch_weather,
+    ):
+        departure = datetime(2026, 12, 10, 9, tzinfo=timezone.utc)
+        routes = tuple(
+            ForecastRouteRequest(
+                id=f"route-{index}",
+                distance_miles=10,
+                duration_seconds=600,
+                checkpoints=(
+                    ForecastCheckpointRequest(0, 41, -87, departure),
+                    ForecastCheckpointRequest(
+                        10,
+                        40,
+                        -86,
+                        departure + timedelta(minutes=10),
+                    ),
+                ),
+            )
+            for index in range(1, 4)
+        )
+        request = TripForecastRequest(
+            load_weight_lb=25000,
+            forecast_offset_hours=3,
+            routes=routes,
+        )
+        fetch_weather.return_value = [
+            {"wind_mph": 10, "rain_in_hr": 0, "snow_in_hr": 0},
+            {"wind_mph": 10, "rain_in_hr": 0, "snow_in_hr": 0},
+            {"wind_mph": 40, "rain_in_hr": 0, "snow_in_hr": 0},
+            {"wind_mph": 10, "rain_in_hr": 0, "snow_in_hr": 0},
+            {"wind_mph": 46, "rain_in_hr": 0, "snow_in_hr": 0},
+            {"wind_mph": 10, "rain_in_hr": 0, "snow_in_hr": 0},
+        ]
+
+        result = refresh_trip_forecast_data(request)
+
+        fetch_weather.assert_called_once()
+        weather_checkpoints = fetch_weather.call_args.args[0]
+        self.assertEqual(len(weather_checkpoints), 6)
+        self.assertEqual(
+            weather_checkpoints[0]["forecast_at"],
+            departure + timedelta(hours=3),
+        )
+        self.assertEqual(
+            [route["id"] for route in result["routes"]],
+            ["route-1", "route-2", "route-3"],
+        )
+        self.assertTrue(result["routes"][0]["recommended"])
+        self.assertFalse(result["routes"][1]["recommended"])
+        self.assertEqual(result["routes"][1]["summary"]["high_miles"], 10)
+        self.assertEqual(result["routes"][2]["summary"]["severe_miles"], 10)
+        self.assertEqual(
+            result["routes"][1]["checkpoints"][0]["forecast_at"],
+            (departure + timedelta(hours=3)).isoformat(),
         )
 
 

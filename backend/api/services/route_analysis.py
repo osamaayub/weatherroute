@@ -193,19 +193,11 @@ def _make_checkpoints(
     return checkpoints, total_miles, route_duration
 
 
-def analyze_route(
-    route: Mapping[str, Any],
-    index: int,
-    departure_at: datetime,
-    interval_miles: int,
-    forecast_offset_hours: int,
+def score_checkpoints(
+    checkpoints: Sequence[Mapping[str, Any]],
+    weather_data: Sequence[Mapping[str, float]],
     load_weight_lb: float,
-) -> dict[str, Any]:
-    checkpoints, route_miles, duration_seconds = _make_checkpoints(
-        route, departure_at, interval_miles, forecast_offset_hours
-    )
-    weather_data = fetch_weather(checkpoints)
-
+) -> list[dict[str, Any]]:
     public_checkpoints = []
     for checkpoint, weather in zip(checkpoints, weather_data):
         risk = classify_weather(
@@ -225,6 +217,22 @@ def analyze_route(
                 "risk": risk,
             }
         )
+    return public_checkpoints
+
+
+def analyze_route(
+    route: Mapping[str, Any],
+    index: int,
+    departure_at: datetime,
+    interval_miles: int,
+    forecast_offset_hours: int,
+    load_weight_lb: float,
+) -> dict[str, Any]:
+    checkpoints, route_miles, duration_seconds = _make_checkpoints(
+        route, departure_at, interval_miles, forecast_offset_hours
+    )
+    weather_data = fetch_weather(checkpoints)
+    public_checkpoints = score_checkpoints(checkpoints, weather_data, load_weight_lb)
 
     return {
         "id": f"route-{index + 1}",

@@ -74,3 +74,17 @@ export interface TripAnalysis {
   forecast_offset_hours: number;
   routes: RouteOption[];
 }
+
+export interface RouteForecastUpdate {
+  id: string;
+  distance_miles: number;
+  duration_seconds: number;
+  checkpoints: RouteCheckpoint[];
+  summary: RouteSummary;
+  recommended: boolean;
+}
+
+export interface TripForecastResponse {
+  forecast_offset_hours: number;
+  routes: RouteForecastUpdate[];
+}

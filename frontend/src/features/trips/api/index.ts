@@ -1,1 +1,1 @@
-export { analyzeTrip } from "./tripsApi";
+export { analyzeTrip, refreshTripForecast } from "./tripsApi";

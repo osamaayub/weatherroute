@@ -22,6 +22,28 @@ class ApiViewTests(SimpleTestCase):
         self.assertEqual(response.status_code, 400)
         self.assertEqual(response.json(), {"error": "Request body must be valid JSON."})
 
+    def test_forecast_endpoint_rejects_non_post_requests(self):
+        response = self.client.get("/api/trips/forecast/")
+        self.assertEqual(response.status_code, 405)
+
+    def test_forecast_endpoint_validates_route_count_before_provider_call(self):
+        response = self.client.post(
+            "/api/trips/forecast/",
+            data=json.dumps(
+                {
+                    "load_weight_lb": 24000,
+                    "forecast_offset_hours": 3,
+                    "routes": [],
+                }
+            ),
+            content_type="application/json",
+        )
+        self.assertEqual(response.status_code, 400)
+        self.assertEqual(
+            response.json(),
+            {"error": "Forecast updates must include exactly three routes."},
+        )
+
     def test_analysis_endpoint_validates_before_calling_providers(self):
         response = self.client.post(
             "/api/trips/analyze/",

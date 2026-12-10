@@ -12,6 +12,7 @@ export type {
   RouteOption,
   RouteSummary,
   TripAnalysis,
+  TripForecastResponse,
   TripFormValues,
   TripRequest,
 } from "./types";

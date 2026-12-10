@@ -1,9 +1,11 @@
-from datetime import datetime
+from datetime import datetime, timedelta
 from typing import Any, Mapping
 
-from api.providers import fetch_routes, geocode_place
+from api.domain import summarize_route
+from api.providers import fetch_routes, fetch_weather, geocode_place
+from api.serializers import TripForecastRequest
 
-from .route_analysis import analyze_route
+from .route_analysis import analyze_route, score_checkpoints
 
 
 def _recommendation_key(route: Mapping[str, Any]) -> tuple[float, float, float, int]:
@@ -65,5 +67,54 @@ def analyze_trip_data(
         "destination_label": destination_point["label"],
         "checkpoint_interval_miles": interval_miles,
         "forecast_offset_hours": forecast_offset_hours,
+        "routes": analyzed_routes,
+    }
+
+
+def refresh_trip_forecast_data(request: TripForecastRequest) -> dict[str, Any]:
+    checkpoints_by_route = []
+    all_checkpoints = []
+    for route in request.routes:
+        checkpoints = [
+            {
+                "distance_miles": checkpoint.distance_miles,
+                "latitude": checkpoint.latitude,
+                "longitude": checkpoint.longitude,
+                "eta": checkpoint.eta,
+                "forecast_at": checkpoint.eta
+                + timedelta(hours=request.forecast_offset_hours),
+            }
+            for checkpoint in route.checkpoints
+        ]
+        checkpoints_by_route.append((route, checkpoints))
+        all_checkpoints.extend(checkpoints)
+
+    weather_data = fetch_weather(all_checkpoints)
+    analyzed_routes = []
+    weather_index = 0
+    for route, checkpoints in checkpoints_by_route:
+        next_weather_index = weather_index + len(checkpoints)
+        public_checkpoints = score_checkpoints(
+            checkpoints,
+            weather_data[weather_index:next_weather_index],
+            request.load_weight_lb,
+        )
+        weather_index = next_weather_index
+        analyzed_routes.append(
+            {
+                "id": route.id,
+                "distance_miles": route.distance_miles,
+                "duration_seconds": route.duration_seconds,
+                "checkpoints": public_checkpoints,
+                "summary": summarize_route(public_checkpoints, route.distance_miles),
+            }
+        )
+
+    analyzed_routes.sort(key=_recommendation_key)
+    for index, route in enumerate(analyzed_routes):
+        route["recommended"] = index == 0
+
+    return {
+        "forecast_offset_hours": request.forecast_offset_hours,
         "routes": analyzed_routes,
     }
