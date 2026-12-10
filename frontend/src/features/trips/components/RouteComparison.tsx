@@ -43,7 +43,7 @@ function RouteCard({
   return (
     <button
       type="button"
-      className={`route-card w-full rounded-md border border-white/10 bg-[#14232d] p-3 text-left transition hover:bg-[#182b36]${isSelected ? " selected" : ""}`}
+      className={`route-card surface-panel${isSelected ? " selected" : ""}`}
       onClick={onSelect}
       aria-pressed={isSelected}
       style={{ "--route-color": color } as CSSProperties}

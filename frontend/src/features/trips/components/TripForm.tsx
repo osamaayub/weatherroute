@@ -27,7 +27,7 @@ function TripFormComponent({
   }
 
   return (
-    <form className="trip-form rounded-lg border border-white/10 bg-[#14232d] p-4" onSubmit={handleSubmit}>
+    <form className="trip-form surface-panel" onSubmit={handleSubmit}>
       <div className="section-heading flex items-center gap-2">
         <span className="step-number">01</span>
         <span>Trip details</span>
@@ -36,7 +36,7 @@ function TripFormComponent({
       <div className="location-fields relative mt-4">
         <label className="field relative z-[1] flex min-w-0 flex-col gap-2">
           <span>ORIGIN</span>
-          <span className="input-wrap flex h-[37px] items-center gap-2.5 rounded border border-white/10 bg-[#101e27] px-2.5">
+          <span className="input-wrap field-control">
             <i className="location-dot origin-dot" />
             <input
               name="origin"
@@ -50,7 +50,7 @@ function TripFormComponent({
         <div className="route-connector" />
         <label className="field relative z-[1] mt-3 flex min-w-0 flex-col gap-2">
           <span>DESTINATION</span>
-          <span className="input-wrap flex h-[37px] items-center gap-2.5 rounded border border-white/10 bg-[#101e27] px-2.5">
+          <span className="input-wrap field-control">
             <i className="location-dot destination-dot" />
             <input
               name="destination"
@@ -66,6 +66,7 @@ function TripFormComponent({
       <label className="field departure-field mt-4 flex flex-col gap-2">
         <span>DEPARTURE</span>
         <input
+          className="field-control"
           type="datetime-local"
           name="departure_at"
           value={values.departure_at}
@@ -77,7 +78,7 @@ function TripFormComponent({
       <div className="form-row mt-3 grid grid-cols-2 gap-2.5">
         <label className="field flex min-w-0 flex-col gap-2">
           <span>LOAD WEIGHT</span>
-          <span className="input-with-suffix flex h-[37px] items-center rounded border border-white/10 bg-[#101e27] px-2.5">
+          <span className="input-with-suffix field-control">
             <input
               type="number"
               name="load_weight_lb"
@@ -93,7 +94,7 @@ function TripFormComponent({
         </label>
         <label className="field flex min-w-0 flex-col gap-2">
           <span>WEATHER CHECK</span>
-          <span className="select-wrap flex h-[37px] items-center rounded border border-white/10 bg-[#101e27] px-2">
+          <span className="select-wrap field-control">
             <select
               name="interval_miles"
               value={values.interval_miles}
