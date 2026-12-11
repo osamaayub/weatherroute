@@ -1,4 +1,4 @@
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from typing import Any, Mapping
 
 from api.domain import summarize_route
@@ -8,9 +8,24 @@ from api.serializers import TripForecastRequest
 from .route_analysis import analyze_route, score_checkpoints
 
 
-def _recommendation_key(route: Mapping[str, Any]) -> tuple[float, float, float, int]:
+# Open-Meteo serves 16 forecast days. A departure 10 days out still leaves room
+# for a multi-day drive plus the 48-hour forecast offset.
+MAX_DEPARTURE_AHEAD = timedelta(days=10)
+MAX_DEPARTURE_PAST = timedelta(hours=1)
+
+
+def _recommendation_key(
+    route: Mapping[str, Any],
+) -> tuple[float, float, float, float, int]:
+    """Sort key: lower is safer.
+
+    No Travel miles come before Severe miles. The brief lists Severe first, but
+    without this a route with No Travel conditions and zero Severe miles would
+    beat a route that is merely Severe.
+    """
     summary = route["summary"]
     return (
+        summary["no_travel_miles"],
         summary["severe_miles"],
         summary["high_miles"],
         summary["average_risk"],
@@ -25,6 +40,7 @@ def analyze_trip_data(
     load_weight_lb: float,
     interval_miles: int,
     forecast_offset_hours: int = 0,
+    now: datetime | None = None,
 ) -> dict[str, Any]:
     try:
         load_weight_lb = float(load_weight_lb)
@@ -43,6 +59,12 @@ def analyze_trip_data(
         raise ValueError("Choose a weather checkpoint interval of 10, 25, or 50 miles.")
     if not 0 <= forecast_offset_hours <= 48:
         raise ValueError("The forecast hour must be between 0 and 48.")
+
+    now = now or datetime.now(timezone.utc)
+    if departure_at < now - MAX_DEPARTURE_PAST:
+        raise ValueError("Departure time is in the past. Choose a current or future time.")
+    if departure_at > now + MAX_DEPARTURE_AHEAD:
+        raise ValueError("Departure must be within the next 10 days, the reliable forecast window.")
 
     origin_point = geocode_place(origin)
     destination_point = geocode_place(destination)
