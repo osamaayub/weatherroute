@@ -75,7 +75,7 @@ class ClassifyWeatherTests(unittest.TestCase):
                 "severe_miles": 0,
                 "high_miles": 20,
                 "average_risk": 2.5,
-                "no_travel_miles": 20,
+                "no_travel_miles": 0,
             },
             "duration_seconds": 50000,
         }

@@ -17,7 +17,16 @@ def _fetch_weather_chunk(checkpoints):
             "longitude": longitude,
             "hourly": "wind_speed_10m,rain,showers,snowfall",
             "wind_speed_unit": "mph",
-            "forecast_days": 7,
+            "start_date": min(point["forecast_at"] for point in checkpoints)
+            .astimezone(timezone.utc)
+            .date()
+            .isoformat(),
+            "end_date": (
+                max(point["forecast_at"] for point in checkpoints).astimezone(timezone.utc)
+                + timedelta(hours=1)
+            )
+            .date()
+            .isoformat(),
             "timezone": "UTC",
         }
     )
