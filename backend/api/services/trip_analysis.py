@@ -3,9 +3,10 @@ from typing import Any, Mapping
 
 from api.domain import summarize_route
 from api.providers import fetch_routes, fetch_weather, geocode_place
+from api.providers.common import ProviderError
 from api.serializers import TripForecastRequest
 
-from .route_analysis import analyze_route, score_checkpoints
+from .route_analysis import finish_route, prepare_route, score_checkpoints
 
 
 # Open-Meteo serves 16 forecast days. A departure 10 days out still leaves room
@@ -31,6 +32,13 @@ def _recommendation_key(
         summary["average_risk"],
         route["duration_seconds"],
     )
+
+
+def _mark_recommended(routes: list[dict[str, Any]]) -> None:
+    """Sort routes safest first and flag exactly one as recommended."""
+    routes.sort(key=_recommendation_key)
+    for index, route in enumerate(routes):
+        route["recommended"] = index == 0
 
 
 def analyze_trip_data(
@@ -69,20 +77,29 @@ def analyze_trip_data(
     origin_point = geocode_place(origin)
     destination_point = geocode_place(destination)
     routes = fetch_routes(origin_point, destination_point)
-    analyzed_routes = [
-        analyze_route(
-            route,
-            index,
-            departure_at,
-            interval_miles,
-            forecast_offset_hours,
-            load_weight_lb,
-        )
+    prepared_routes = [
+        prepare_route(route, index, departure_at, interval_miles, forecast_offset_hours)
         for index, route in enumerate(routes)
     ]
-    analyzed_routes.sort(key=_recommendation_key)
-    if analyzed_routes:
-        analyzed_routes[0]["recommended"] = True
+
+    # One batched weather lookup for all three routes instead of one per route.
+    all_checkpoints = [
+        checkpoint for prepared in prepared_routes for checkpoint in prepared["_checkpoints"]
+    ]
+    weather_data = fetch_weather(all_checkpoints)
+    if len(weather_data) != len(all_checkpoints):
+        raise ProviderError("The weather provider returned an incomplete checkpoint forecast.")
+
+    analyzed_routes = []
+    weather_index = 0
+    for prepared in prepared_routes:
+        next_index = weather_index + len(prepared["_checkpoints"])
+        analyzed_routes.append(
+            finish_route(prepared, weather_data[weather_index:next_index], load_weight_lb)
+        )
+        weather_index = next_index
+
+    _mark_recommended(analyzed_routes)
 
     return {
         "origin_label": origin_point["label"],
@@ -132,9 +149,7 @@ def refresh_trip_forecast_data(request: TripForecastRequest) -> dict[str, Any]:
             }
         )
 
-    analyzed_routes.sort(key=_recommendation_key)
-    for index, route in enumerate(analyzed_routes):
-        route["recommended"] = index == 0
+    _mark_recommended(analyzed_routes)
 
     return {
         "forecast_offset_hours": request.forecast_offset_hours,

@@ -220,6 +220,45 @@ def score_checkpoints(
     return public_checkpoints
 
 
+def prepare_route(
+    route: Mapping[str, Any],
+    index: int,
+    departure_at: datetime,
+    interval_miles: int,
+    forecast_offset_hours: int,
+) -> dict[str, Any]:
+    """Build everything about a route that does not depend on the weather."""
+    checkpoints, route_miles, duration_seconds = _make_checkpoints(
+        route, departure_at, interval_miles, forecast_offset_hours
+    )
+    return {
+        "id": f"route-{index + 1}",
+        "name": route.get("label") or f"Route {index + 1}",
+        "distance_miles": round(route_miles, 1),
+        "duration_seconds": round(duration_seconds),
+        "eta": (departure_at + timedelta(seconds=duration_seconds)).isoformat(),
+        "geometry": route.get("geometry", {}).get("coordinates", []),
+        "directions": _build_directions(route, departure_at),
+        "_checkpoints": checkpoints,
+        "_route_miles": route_miles,
+    }
+
+
+def finish_route(
+    prepared: Mapping[str, Any],
+    weather_data: Sequence[Mapping[str, float]],
+    load_weight_lb: float,
+) -> dict[str, Any]:
+    """Score a prepared route against its checkpoint weather."""
+    public_checkpoints = score_checkpoints(
+        prepared["_checkpoints"], weather_data, load_weight_lb
+    )
+    result = {key: value for key, value in prepared.items() if not key.startswith("_")}
+    result["checkpoints"] = public_checkpoints
+    result["summary"] = summarize_route(public_checkpoints, prepared["_route_miles"])
+    return result
+
+
 def analyze_route(
     route: Mapping[str, Any],
     index: int,
@@ -228,20 +267,8 @@ def analyze_route(
     forecast_offset_hours: int,
     load_weight_lb: float,
 ) -> dict[str, Any]:
-    checkpoints, route_miles, duration_seconds = _make_checkpoints(
-        route, departure_at, interval_miles, forecast_offset_hours
+    prepared = prepare_route(
+        route, index, departure_at, interval_miles, forecast_offset_hours
     )
-    weather_data = fetch_weather(checkpoints)
-    public_checkpoints = score_checkpoints(checkpoints, weather_data, load_weight_lb)
-
-    return {
-        "id": f"route-{index + 1}",
-        "name": route.get("label") or f"Route {index + 1}",
-        "distance_miles": round(route_miles, 1),
-        "duration_seconds": round(duration_seconds),
-        "eta": (departure_at + timedelta(seconds=duration_seconds)).isoformat(),
-        "geometry": route.get("geometry", {}).get("coordinates", []),
-        "checkpoints": public_checkpoints,
-        "directions": _build_directions(route, departure_at),
-        "summary": summarize_route(public_checkpoints, route_miles),
-    }
+    weather_data = fetch_weather(prepared["_checkpoints"])
+    return finish_route(prepared, weather_data, load_weight_lb)

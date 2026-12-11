@@ -182,6 +182,21 @@ export function MapPanel({
         {!hasRoutes && (
           <EmptyMapMessage isLoading={isLoading} error={error} onTryAgain={onRetry} />
         )}
+        {hasRoutes && error && !isLoading && (
+          <div
+            className="absolute top-3 right-3 z-[500] flex max-w-[min(420px,calc(100%-24px))] items-center gap-2.5 rounded-[5px] border border-[#ee5e6880] bg-[#2a141ae8] px-2.5 py-2 text-[11px] text-[#f5d6d9]"
+            role="alert"
+          >
+            <span>{error}</span>
+            <button
+              type="button"
+              className="flex-none rounded border border-[#ee5e68] px-2 py-1 font-semibold text-white"
+              onClick={onRetry}
+            >
+              Try again
+            </button>
+          </div>
+        )}
         {hasRoutes && isLoading && (
           <div className="map-refreshing">
             <span className="button-spinner" /> Updating forecast

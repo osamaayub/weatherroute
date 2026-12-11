@@ -126,12 +126,13 @@ export function useTripAnalysis(forecastOffset: number): TripAnalysisState {
         if (
           !(requestError instanceof DOMException && requestError.name === "AbortError")
         ) {
+          // Keep the routes on screen. A failed forecast hour should not throw
+          // away a trip that was already analysed; the user can retry.
           setError(
             requestError instanceof Error
               ? requestError.message
               : "Unable to update this forecast.",
           );
-          setAnalysis(null);
         }
       } finally {
         if (requestRef.current === controller) {
@@ -174,9 +175,15 @@ export function useTripAnalysis(forecastOffset: number): TripAnalysisState {
   const retry = useCallback(
     (offset: number) => {
       const query = lastQueryRef.current;
-      if (query) void runAnalysis(query, offset);
+      if (!query) return;
+      lastForecastOffsetRef.current = offset;
+      if (analysis) {
+        void runForecastRefresh(query, analysis, offset);
+      } else {
+        void runAnalysis(query, offset);
+      }
     },
-    [runAnalysis],
+    [analysis, runAnalysis, runForecastRefresh],
   );
 
   return { analysis, error, isLoading, submitTrip: submit, retry };
