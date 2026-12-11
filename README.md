@@ -1,21 +1,17 @@
-<div align="center">
-
-# 🚚 WeatherRoute
-
-**Weather-aware route comparison for trucks**
-
-Three routes. A forecast at every checkpoint, for the time the truck gets there. One clear recommendation.
+# WeatherRoute
 
 [![CI](https://github.com/osamaayub/weatherroute/actions/workflows/ci.yml/badge.svg)](https://github.com/osamaayub/weatherroute/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
-![Django](https://img.shields.io/badge/Django-5-092E20?logo=django&logoColor=white)
-![React](https://img.shields.io/badge/React-18-61DAFB?logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/TypeScript-5-3178C6?logo=typescript&logoColor=white)
-![Tests](https://img.shields.io/badge/backend%20tests-37%20passing-2ea44f)
+![Python](https://img.shields.io/badge/python-3.10%2B-blue)
+![Django](https://img.shields.io/badge/django-5-blue)
+![React](https://img.shields.io/badge/react-18-blue)
+![TypeScript](https://img.shields.io/badge/typescript-5-blue)
 
-[**🌐 Live demo**](https://weatherroute-two.vercel.app) · [**⚡ Quick start**](#4-quick-start) · [**📐 Architecture**](#6-architecture) · [**⚠️ Risk model**](#7-risk-model) · [**🔌 API**](#9-api-reference)
+Weather-aware route selection for trucks. Given an origin, destination, departure time and load weight, WeatherRoute builds three distinct driving routes, evaluates the forecast at each checkpoint **at the time the truck is expected to reach it**, classifies risk with load-adjusted wind rules, and recommends the safest route.
 
-</div>
+**Live:** https://weatherroute-two.vercel.app
+
+> [!NOTE]
+> Built as a take-home assessment. It is decision support, not a certified dispatch or safety system.
 
 ---
 
@@ -34,26 +30,15 @@ Three routes. A forecast at every checkpoint, for the time the truck gets there.
 
 ## 1. Overview
 
-WeatherRoute helps a truck driver or dispatcher pick the safest route by weighing **weather along the way**, **load weight** and **travel time**.
+**Inputs:** origin, destination, departure date and time (local, sent as UTC), load weight in lb, checkpoint spacing (10, 25 or 50 mi).
 
-| You provide | Example |
-|---|---|
-| 📍 Origin | Chicago, IL |
-| 🏁 Destination | Denver, CO |
-| 🕒 Departure date and time | Tomorrow, 8:00 AM |
-| ⚖️ Load weight | 42,000 lb |
-| 📏 Checkpoint spacing | Every 25 miles |
+**Outputs**, per route:
 
-| You get back |
-|---|
-| **Three different routes**, never near-duplicates |
-| **Weather checkpoints** along each route, each checked at the **time the truck arrives there** |
-| A **risk level** (Low to No Travel) for every checkpoint, with heavy loads treated as more exposed to wind |
-| Miles at each risk level, an average risk score and a **recommended route** |
-| A map with risk-coloured routes, checkpoint details, directions and a **0 to 48 hour forecast slider** |
+- Geometry, distance, duration, ETA and turn-by-turn directions.
+- Checkpoints at the chosen spacing, each with its ETA, forecast wind / rain / snow and a risk level.
+- Miles at each risk level, a distance-weighted average risk score, and a `recommended` flag on exactly one route.
 
-> [!NOTE]
-> WeatherRoute is an assessment project, not a certified dispatch or safety system. Treat it as decision support, not a go/no-go authority.
+A 0 to 48 hour slider re-scores the same routes against later forecasts without re-routing.
 
 ---
 
@@ -61,14 +46,14 @@ WeatherRoute helps a truck driver or dispatcher pick the safest route by weighin
 
 | Area | What it does |
 |---|---|
-| 🛣️ **Routing** | Three geometrically distinct driving routes. If the router returns fewer, the backend searches side waypoints until it finds three, or reports an error instead of returning a duplicate |
-| ⏱️ **ETA-aware weather** | Arrival time at each checkpoint is computed from the router's per-step durations, so slow city stretches and fast highways are timed correctly |
-| 🌦️ **Risk scoring** | Wind, rain and snow are rated separately against fixed thresholds; the worst wins. Load weight raises wind risk |
-| 🏆 **Recommendation** | Routes ranked by No Travel miles, Severe miles, High miles, average risk, then travel time |
-| 🗺️ **Map** | Route lines coloured by risk, clickable checkpoints, a risk heatmap and turn-by-turn directions |
-| 🎚️ **Forecast slider** | Re-scores the same routes 0 to 48 hours later without rebuilding them |
-| ✅ **Validation** | Clear `400` errors for bad input, unknown places and departures outside the forecast window |
-| 🔑 **Zero setup** | No API keys, no database, no accounts |
+| **Routing** | Three geometrically distinct driving routes. If the router returns fewer, the backend searches side waypoints until it finds three, or reports an error instead of returning a duplicate |
+| **ETA-aware weather** | Arrival time at each checkpoint is computed from the router's per-step durations, so slow city stretches and fast highways are timed correctly |
+| **Risk scoring** | Wind, rain and snow are rated separately against fixed thresholds; the worst wins. Load weight raises wind risk |
+| **Recommendation** | Routes ranked by No Travel miles, Severe miles, High miles, average risk, then travel time |
+| **Map** | Route lines coloured by risk, clickable checkpoints, a risk heatmap and turn-by-turn directions |
+| **Forecast slider** | Re-scores the same routes 0 to 48 hours later without rebuilding them |
+| **Validation** | Clear `400` errors for bad input, unknown places and departures outside the forecast window |
+| **Zero setup** | No API keys, no database, no accounts |
 
 ---
 
@@ -115,7 +100,7 @@ npm ci
 npm run dev
 ```
 
-Open **http://localhost:5173** and click **Compare routes**. 🎉
+Open **http://localhost:5173** and click **Compare routes**.
 
 ---
 
@@ -384,11 +369,11 @@ Open-Meteo's hourly precipitation is the amount that fell in the previous hour, 
 
 | Level | Wind (mph) | Rain (in/hr) | Snow (in/hr) |
 |---|---|---|---|
-| 🟢 **Low** | < 25 | < 0.10 | < 0.5 |
-| 🟡 **Moderate** | 25 to < 35 | 0.10 to < 0.25 | 0.5 to < 1.0 |
-| 🟠 **High** | 35 to < 45 | 0.25 to < 0.50 | 1.0 to < 2.0 |
-| 🔴 **Severe** | 45 to < 55 | 0.50 to ≤ 1.00 | 2.0 to ≤ 3.0 |
-| 🟣 **No Travel** | ≥ 55 | > 1.00 | > 3.0 |
+| **Low** | < 25 | < 0.10 | < 0.5 |
+| **Moderate** | 25 to < 35 | 0.10 to < 0.25 | 0.5 to < 1.0 |
+| **High** | 35 to < 45 | 0.25 to < 0.50 | 1.0 to < 2.0 |
+| **Severe** | 45 to < 55 | 0.50 to ≤ 1.00 | 2.0 to ≤ 3.0 |
+| **No Travel** | ≥ 55 | > 1.00 | > 3.0 |
 
 **Boundary decisions.** The brief's ranges share end points ("25-34", "0.10-0.25"), but forecasts are decimals, so each edge needs one owner:
 
@@ -795,24 +780,20 @@ How each requirement of the assessment brief is met.
 
 | Requirement | Status | Where |
 |---|---|---|
-| Inputs: origin, destination, departure date/time, load weight | ✅ | `TripForm.tsx`, `serializers.py` |
-| 3 route options from a routing API | ✅ | `providers/osrm.py` (alternatives + distinct waypoint fallback) |
-| Weather sampled every 10 / 25 / 50 miles | ✅ | `route_analysis.py::_make_checkpoints` |
-| Weather at the truck's ETA at each checkpoint | ✅ | ETAs from OSRM step durations; forecast read at that hour |
-| Wind, rain and snow risk thresholds | ✅ | `domain/risk.py`, [7.2](#72-thresholds) |
-| Load-weight rules | ✅ | `domain/risk.py`, [7.3](#73-load-rules) |
-| Recommendation: Severe miles → High miles → average risk → time | ✅ (No Travel added first) | `trip_analysis.py::_recommendation_key`, [7.6](#76-recommendation-order) |
-| Routes, checkpoints, risk levels, ETAs and summaries on a map | ✅ | `RouteMap.tsx`, `RouteComparison.tsx`, `MapPanel.tsx` |
-| Weather heatmap along the corridor | ✅ (see [limitation](#15-known-limitations)) | `RouteMap.tsx::WeatherHeatmap` |
-| 0 to 48 hour forecast slider | ✅ | `MapPanel.tsx`, `POST /api/trips/forecast/` |
-| React frontend, Django backend | ✅ | `frontend/`, `backend/` |
-| Hosted app | ✅ | https://weatherroute-two.vercel.app |
-| Tests and CI | ✅ | 37 backend tests; GitHub Actions on 2 Python and 2 Node versions |
+| Inputs: origin, destination, departure date/time, load weight | Done | `TripForm.tsx`, `serializers.py` |
+| 3 route options from a routing API | Done | `providers/osrm.py` (alternatives + distinct waypoint fallback) |
+| Weather sampled every 10 / 25 / 50 miles | Done | `route_analysis.py::_make_checkpoints` |
+| Weather at the truck's ETA at each checkpoint | Done | ETAs from OSRM step durations; forecast read at that hour |
+| Wind, rain and snow risk thresholds | Done | `domain/risk.py`, [7.2](#72-thresholds) |
+| Load-weight rules | Done | `domain/risk.py`, [7.3](#73-load-rules) |
+| Recommendation: Severe miles → High miles → average risk → time | Done, with No Travel ranked first | `trip_analysis.py::_recommendation_key`, [7.6](#76-recommendation-order) |
+| Routes, checkpoints, risk levels, ETAs and summaries on a map | Done | `RouteMap.tsx`, `RouteComparison.tsx`, `MapPanel.tsx` |
+| Weather heatmap along the corridor | Done, see [limitations](#15-known-limitations) | `RouteMap.tsx::WeatherHeatmap` |
+| 0 to 48 hour forecast slider | Done | `MapPanel.tsx`, `POST /api/trips/forecast/` |
+| React frontend, Django backend | Done | `frontend/`, `backend/` |
+| Hosted app | Done | https://weatherroute-two.vercel.app |
+| Tests and CI | Done | 37 backend tests; GitHub Actions on 2 Python and 2 Node versions |
 
 ---
 
-<div align="center">
-
 Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors · Routing by [OSRM](https://project-osrm.org/) · Weather by [Open-Meteo](https://open-meteo.com/)
-
-</div>
