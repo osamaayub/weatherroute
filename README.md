@@ -1,90 +1,67 @@
 # WeatherRoute
 
 [![CI](https://github.com/osamaayub/weatherroute/actions/workflows/ci.yml/badge.svg)](https://github.com/osamaayub/weatherroute/actions/workflows/ci.yml)
-![Python](https://img.shields.io/badge/python-3.10%2B-blue)
-![Django](https://img.shields.io/badge/django-5-blue)
-![React](https://img.shields.io/badge/react-18-blue)
+![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
+![Django 5](https://img.shields.io/badge/django-5-blue)
+![React 18](https://img.shields.io/badge/react-18-blue)
 ![TypeScript](https://img.shields.io/badge/typescript-5-blue)
 
-Weather-aware route selection for trucks. Given an origin, destination, departure time and load weight, WeatherRoute builds three distinct driving routes, evaluates the forecast at each checkpoint **at the time the truck is expected to reach it**, classifies risk with load-adjusted wind rules, and recommends the safest route.
+WeatherRoute helps a truck driver choose the safest route between two places. It builds three distinct driving routes, checks the forecast at each checkpoint for the hour the truck will actually be there, scores the risk with load-adjusted wind rules, and recommends one route.
 
-**Live:** https://weatherroute-two.vercel.app
+**Live app:** https://weatherroute-two.vercel.app
+
+Built with Django and React for the Spotter full-stack assessment "Weather-Aware Truck Routing".
 
 > [!NOTE]
-> Built as a take-home assessment. It is decision support, not a certified dispatch or safety system.
+> This is decision support, not a certified dispatch or safety system.
 
 ---
 
-## Table of contents
+## Contents
 
-| Getting started | How it works | Reference | Operating it |
-|---|---|---|---|
-| [1. Overview](#1-overview) | [6. Architecture](#6-architecture) | [9. API reference](#9-api-reference) | [12. Deployment](#12-deployment) |
-| [2. Features](#2-features) | [7. Risk model](#7-risk-model) | [10. Testing](#10-testing) | [13. Troubleshooting](#13-troubleshooting) |
-| [3. Tech stack](#3-tech-stack) | [8. Using the app](#8-using-the-app) | [11. Configuration](#11-configuration) | [14. Design decisions](#14-design-decisions) |
-| [4. Quick start](#4-quick-start) | | | [15. Known limitations](#15-known-limitations) |
-| [5. Full installation](#5-full-installation) | | | [16. Reviewer guide](#16-reviewer-guide) |
-| | | | [17. Requirements checklist](#17-requirements-checklist) |
-
----
-
-## 1. Overview
-
-**Inputs:** origin, destination, departure date and time (local, sent as UTC), load weight in lb, checkpoint spacing (10, 25 or 50 mi).
-
-**Outputs**, per route:
-
-- Geometry, distance, duration, ETA and turn-by-turn directions.
-- Checkpoints at the chosen spacing, each with its ETA, forecast wind / rain / snow and a risk level.
-- Miles at each risk level, a distance-weighted average risk score, and a `recommended` flag on exactly one route.
-
-A 0 to 48 hour slider re-scores the same routes against later forecasts without re-routing.
+- [Features](#features)
+- [Quick start](#quick-start)
+- [Installation](#installation)
+- [Using the app](#using-the-app)
+- [How it works](#how-it-works)
+- [Risk model](#risk-model)
+- [Heatmap and forecast slider](#heatmap-and-forecast-slider)
+- [API reference](#api-reference)
+- [Testing](#testing)
+- [Configuration](#configuration)
+- [Deployment](#deployment)
+- [Design decisions](#design-decisions)
+- [Known limitations](#known-limitations)
+- [Troubleshooting](#troubleshooting)
+- [Requirements checklist](#requirements-checklist)
 
 ---
 
-## 2. Features
+## Features
 
-| Area | What it does |
-|---|---|
-| **Routing** | Three geometrically distinct driving routes. If the router returns fewer, the backend searches side waypoints until it finds three, or reports an error instead of returning a duplicate |
-| **ETA-aware weather** | Arrival time at each checkpoint is computed from the router's per-step durations, so slow city stretches and fast highways are timed correctly |
-| **Risk scoring** | Wind, rain and snow are rated separately against fixed thresholds; the worst wins. Load weight raises wind risk |
-| **Recommendation** | Routes ranked by No Travel miles, Severe miles, High miles, average risk, then travel time |
-| **Map** | Route lines coloured by risk, clickable checkpoints, a risk heatmap and turn-by-turn directions |
-| **Forecast slider** | Re-scores the same routes 0 to 48 hours later without rebuilding them |
-| **Validation** | Clear `400` errors for bad input, unknown places and departures outside the forecast window |
-| **Zero setup** | No API keys, no database, no accounts |
+- **Three distinct routes.** OSRM alternatives are filtered so no two routes are near-copies. If fewer than three remain, the backend routes through generated side waypoints until it has three.
+- **ETA-aware weather.** Each checkpoint's arrival time comes from OSRM's per-step durations, so slow city legs and fast highway legs are timed correctly.
+- **Risk scoring from the brief.** Wind, rain and snow are rated separately, load weight raises wind risk, and the worst factor wins.
+- **Clear recommendation.** Routes are ranked by No Travel miles, Severe miles, High miles, average risk, then travel time.
+- **Map and heatmap.** Risk-coloured route lines, clickable checkpoints, a risk heatmap along each corridor and turn-by-turn directions.
+- **0 to 48 hour slider.** Re-scores the same routes against later forecasts in one fast call, without rebuilding them.
+- **No setup.** No API keys, no database, no accounts.
 
----
-
-## 3. Tech stack
-
-| Layer | Technology | Why |
-|---|---|---|
-| Backend | **Python 3.10+, Django 5** | Required by the brief. Used as a lean, stateless JSON API |
-| Frontend | **React 18, TypeScript, Vite 6** | Fast dev server, type safety, small production bundle |
-| Styling | **Tailwind CSS 4** | Utility classes, no runtime cost |
-| Map | **Leaflet, react-leaflet, leaflet.heat** | Lightweight, free OpenStreetMap tiles, built-in heatmap plugin |
-| Geocoding | **[Nominatim](https://nominatim.openstreetmap.org/)** | Free, no key |
-| Routing | **[OSRM](https://project-osrm.org/)** | Free, returns alternatives and per-step durations |
-| Weather | **[Open-Meteo](https://open-meteo.com/)** | Free hourly forecasts, multi-location batching, no key |
-| CI | **GitHub Actions** | Tests on Python 3.10/3.12 and Node 22/24 |
-| Hosting | **Vercel** | One project serves both the React app and Django |
+**Stack:** Django 5 (stateless JSON API) · React 18 + TypeScript + Vite 6 · Tailwind CSS 4 · Leaflet · Nominatim (geocoding) · OSRM (routing) · Open-Meteo (weather) · GitHub Actions · Vercel
 
 ---
 
-## 4. Quick start
+## Quick start
 
-> Needs **Python 3.10+** and **Node.js 22+**. On Windows, or if a step fails, use [5. Full installation](#5-full-installation).
+You need **Python 3.10+** and **Node.js 22+**. Run the backend and the frontend in two terminals.
 
 ```bash
 git clone https://github.com/osamaayub/weatherroute.git
 cd weatherroute
 ```
 
-**Terminal 1: backend**
-
 ```bash
+# Terminal 1: backend on http://127.0.0.1:8000
 cd backend
 python3 -m venv .venv
 source .venv/bin/activate
@@ -92,404 +69,280 @@ pip install -r requirements.txt
 python manage.py runserver 127.0.0.1:8000
 ```
 
-**Terminal 2: frontend**
-
 ```bash
+# Terminal 2: frontend on http://localhost:5173
 cd frontend
 npm ci
 npm run dev
 ```
 
-Open **http://localhost:5173** and click **Compare routes**.
+Open http://localhost:5173 and click **Compare routes**.
+
+On Windows, or if any step fails, follow [Installation](#installation).
 
 ---
 
-## 5. Full installation
+## Installation
 
-### 5.1 Install the tools
+### Prerequisites
 
-| Tool | Version | Check | Download |
-|---|---|---|---|
-| Git | any recent | `git --version` | [git-scm.com](https://git-scm.com/downloads) |
-| Python | **3.10 or newer** (3.12 recommended) | `python3 --version` (Windows: `python --version`) | [python.org](https://www.python.org/downloads/) |
-| Node.js | **22 or newer** (includes npm) | `node --version` | [nodejs.org](https://nodejs.org/) |
+| Tool | Version | Check |
+|---|---|---|
+| [Git](https://git-scm.com/downloads) | any recent | `git --version` |
+| [Python](https://www.python.org/downloads/) | 3.10 or newer | `python3 --version` (Windows: `python --version`) |
+| [Node.js](https://nodejs.org/) | 22 or newer, includes npm | `node --version` |
 
-You also need internet access while the app runs, because it calls the public geocoding, routing and weather services.
+The app calls public geocoding, routing and weather services, so it needs internet access while running.
 
-#### Windows notes
+**Platform notes**
 
-- During the Python install, tick **"Add python.exe to PATH"**.
-- If typing `python` opens the Microsoft Store, Python is not on your PATH. Reinstall with the box ticked and open a new terminal.
+- **Windows:** tick *Add python.exe to PATH* in the Python installer. If typing `python` opens the Microsoft Store, Python is not on your PATH.
+- **macOS:** `brew install git python@3.12 node`
+- **Ubuntu / Debian:** `sudo apt install git python3 python3-venv python3-pip`. Install Node 22 from nodejs.org or with `nvm install 22`, because the Ubuntu package is too old.
 
-#### macOS notes
+### Backend
 
-```bash
-brew install git python@3.12 node
-```
+The backend is a Django API with one dependency, Django itself. There is no database, so `migrate` is not needed.
 
-#### Ubuntu / Debian notes
-
-```bash
-sudo apt update
-sudo apt install git python3 python3-venv python3-pip
-```
-
-The Node.js in older Ubuntu repositories is too old. Install Node 22 from [nodejs.org](https://nodejs.org/) or with [nvm](https://github.com/nvm-sh/nvm): `nvm install 22`.
-
-### 5.2 Clone the repository
-
-```bash
-git clone https://github.com/osamaayub/weatherroute.git
-cd weatherroute
-```
-
-> [!IMPORTANT]
-> You need **two terminals**, one for the backend and one for the frontend. Both must stay open.
-
-### 5.3 Run the backend
-
-The backend is a Django API on `http://127.0.0.1:8000`. Its only Python dependency is Django.
-
-#### macOS / Linux
+**macOS / Linux**
 
 ```bash
 cd backend
-python3 -m venv .venv                       # create an isolated Python environment
-source .venv/bin/activate                   # turn it on; your prompt shows (.venv)
+python3 -m venv .venv
+source .venv/bin/activate
 python -m pip install --upgrade pip
-python -m pip install -r requirements.txt   # install Django
-python manage.py runserver 127.0.0.1:8000   # start the API
+python -m pip install -r requirements.txt
+python manage.py runserver 127.0.0.1:8000
 ```
 
-#### Windows PowerShell
+**Windows (PowerShell)**
 
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
-python -m pip install --upgrade pip
 python -m pip install -r requirements.txt
 python manage.py runserver 127.0.0.1:8000
 ```
 
-If PowerShell says *"running scripts is disabled"*, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned` and activate again. It only affects the current window.
+If PowerShell reports that running scripts is disabled, run `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned` and activate again. In Command Prompt, activate with `.venv\Scripts\activate.bat` instead.
 
-#### Windows Command Prompt
+You should see `Starting development server at http://127.0.0.1:8000/`. The development server warning is expected.
 
-```bat
-cd backend
-python -m venv .venv
-.venv\Scripts\activate.bat
-python -m pip install -r requirements.txt
-python manage.py runserver 127.0.0.1:8000
-```
+### Frontend
 
-You should see `Starting development server at http://127.0.0.1:8000/`.
-
-> [!NOTE]
-> There is no database, so `python manage.py migrate` is **not** needed. The "This is a development server" warning is normal.
-
-### 5.4 Run the frontend
-
-In a **second terminal**, from the `weatherroute` folder:
+In a second terminal, from the repository root:
 
 ```bash
 cd frontend
-npm ci        # install the exact versions in package-lock.json
-npm run dev   # start the dev server
+npm ci        # installs the exact versions in package-lock.json
+npm run dev
 ```
 
-Vite prints `Local: http://localhost:5173/`. Open it in your browser.
+During development, Vite forwards every `/api/...` call to Django on port 8000 (see `frontend/vite.config.ts`). That is why both servers must be running, and why no CORS setup or `.env` file is needed.
 
-#### What npm installs
+### Verify
 
-| Package | Used for |
+| Open | Expected |
 |---|---|
-| `react`, `react-dom` | User interface |
-| `leaflet`, `react-leaflet`, `leaflet.heat` | Map, route lines, heatmap |
-| `react-day-picker` | Departure date picker |
-| `vite`, `@vitejs/plugin-react` | Dev server and production build |
-| `typescript`, `@types/*` | Type checking |
-| `tailwindcss`, `@tailwindcss/postcss`, `postcss` | Styling |
+| http://127.0.0.1:8000/api/health/ | `{"status": "ok"}` from Django |
+| http://localhost:5173/api/health/ | The same response, through the Vite proxy |
+| http://localhost:5173 | The app. **Compare routes** shows three route cards and a map |
 
-#### How the frontend reaches the backend
-
-The frontend calls `/api/...`. In development, Vite forwards those calls to Django (see `frontend/vite.config.ts`). That is why both servers must run, and why no CORS setup or `.env` file is needed.
-
-```mermaid
-flowchart LR
-    Browser["Browser<br/>localhost:5173"] -->|"/api/..."| Vite["Vite dev server"]
-    Vite -->|"proxy"| Django["Django<br/>127.0.0.1:8000"]
-```
-
-### 5.5 Check everything works
-
-| Check | Open | Expected |
-|---|---|---|
-| Backend is up | http://127.0.0.1:8000/api/health/ | `{"status": "ok"}` |
-| Frontend reaches backend | http://localhost:5173/api/health/ | `{"status": "ok"}` |
-| Full app | http://localhost:5173, click **Compare routes** | Three route cards and a map |
-
-### 5.6 Stop, update, uninstall
-
-| Task | Command |
-|---|---|
-| Stop a server | `Ctrl + C` in its terminal |
-| Leave the Python environment | `deactivate` |
-| Get the latest code | `git pull`, then `pip install -r requirements.txt` and `npm ci` |
-| Uninstall | Delete `backend/.venv/` and `frontend/node_modules/`. Nothing is installed globally |
+To stop a server press `Ctrl + C`. To uninstall, delete `backend/.venv/` and `frontend/node_modules/`. Nothing is installed globally.
 
 ---
 
-## 6. Architecture
+## Using the app
 
-### 6.1 System overview
+1. **Enter the trip.** The form opens with a sample: Chicago, IL to Denver, CO, 24,000 lb, a check every 25 miles, departing now.
+   - Places: anything OpenStreetMap knows. "City, ST" works best.
+   - Departure: from one hour ago up to 10 days ahead.
+   - Load: above 0 and up to 200,000 lb.
+   - Weather check: every 10, 25 or 50 miles.
+2. **Compare the routes.** Each card shows distance, duration, ETA, miles at each risk level and the average risk. The recommended route is tagged **BEST**. Click a card to highlight that route on the map.
+3. **Inspect the map.** Route lines are coloured by risk. Click a checkpoint for its ETA, wind, rain, snow and risk level. Turn-by-turn directions are in the side panel.
+4. **Move the forecast slider.** It shows conditions on the same routes 0 to 48 hours later. The recommendation can change.
+
+> [!TIP]
+> To see risk other than Low, try a mountain or winter route such as Denver, CO to Salt Lake City, UT with a heavy load and 10-mile checks.
+
+---
+
+## How it works
+
+### Architecture
 
 ```mermaid
 flowchart LR
-    UI["React UI"] -->|"POST /api/trips/analyze/"| API["Django API"]
-    UI -->|"POST /api/trips/forecast/<br/>(slider)"| API
-    API --> Geo["Nominatim<br/>place to coordinates"]
-    API --> Route["OSRM<br/>routes and step times"]
-    API --> Wx["Open-Meteo<br/>hourly forecast"]
-    API --> Domain["Risk rules<br/>and ranking"]
+    UI["React app"] -->|"POST /api/trips/analyze/"| API["Django API"]
+    UI -->|"POST /api/trips/forecast/ (slider)"| API
+    API --> Geo["Nominatim: place to coordinates"]
+    API --> Route["OSRM: routes and step timings"]
+    API --> Wx["Open-Meteo: hourly forecast"]
+    API --> Domain["Risk rules and ranking"]
 ```
 
-### 6.2 Request lifecycle
+The backend is split into four layers. Each layer only depends on the ones below it.
 
-```mermaid
-sequenceDiagram
-    participant UI as React UI
-    participant V as Django view
-    participant T as trip_analysis
-    participant R as route_analysis
-    participant P as providers
-    UI->>V: POST /api/trips/analyze/
-    V->>V: parse and validate
-    V->>T: analyze_trip_data()
-    T->>P: geocode origin and destination (Nominatim)
-    T->>P: fetch_routes (OSRM + waypoint fallback)
-    loop each of 3 routes
-        T->>R: analyze_route()
-        R->>R: place checkpoints, compute ETAs
-        R->>P: fetch_weather (Open-Meteo, 40 points per call)
-        R->>R: classify and summarise
-    end
-    T->>T: rank, mark recommended
-    V-->>UI: routes, checkpoints, directions, summaries
-    Note over UI,V: Slider moves (debounced 500 ms)
-    UI->>V: POST /api/trips/forecast/ (existing checkpoints + offset)
-    V-->>UI: re-scored routes and new recommendation
-```
-
-1. **Geocode** origin and destination.
-2. **Route:** ask OSRM for alternatives; keep only geometrically distinct ones; if fewer than three, route through generated side waypoints.
-3. **Checkpoints:** mile 0, every 10/25/50 miles, and the destination, each with an ETA from OSRM step durations.
-4. **Weather:** fetch the hourly forecast for each checkpoint at `ETA + slider offset`.
-5. **Classify:** rate wind, rain and snow, apply load rules, keep the worst.
-6. **Rank:** sum miles per level, sort routes, mark the first as recommended.
-
-### 6.3 Backend layers
-
-| Layer | Path | Responsibility | Depends on |
-|---|---|---|---|
-| HTTP | `views.py`, `serializers.py` | Parse JSON, validate, map errors to status codes | Services |
-| Services | `services/` | Orchestrate a use case: geocode, route, checkpoint, weather, rank | Domain, providers |
-| Domain | `domain/risk.py` | Pure functions: classify a checkpoint, summarise a route | Nothing |
-| Providers | `providers/` | One module per external API; timeouts, retries, `ProviderError` | Standard library |
+| Layer | Location | Responsibility |
+|---|---|---|
+| HTTP | `api/views.py`, `api/serializers.py` | Parse and validate JSON, map errors to status codes |
+| Services | `api/services/` | Run a use case: geocode, route, place checkpoints, fetch weather, rank |
+| Domain | `api/domain/risk.py` | Pure functions that classify a checkpoint and summarise a route |
+| Providers | `api/providers/` | One client per external API, with timeouts, retries and `ProviderError` |
 
 The domain layer has no I/O and no Django imports, so every risk rule is unit tested without mocks.
 
-### 6.4 Code map
+### Request flow
 
-| File | Responsibility |
-|---|---|
-| `backend/api/domain/risk.py` | `classify_weather()` rates one checkpoint; `summarize_route()` adds up miles per level |
-| `backend/api/services/trip_analysis.py` | Main use case: validate, geocode, route, analyse, rank; also the slider refresh |
-| `backend/api/services/route_analysis.py` | Checkpoint placement, ETAs, directions, scoring one route |
-| `backend/api/providers/common.py` | HTTP client: 30 s timeout, retries on HTTP 429, `ProviderError` |
-| `backend/api/providers/geocoding.py` | Nominatim lookups, cached in memory |
-| `backend/api/providers/osrm.py` | Alternatives and the three-distinct-routes fallback |
-| `backend/api/providers/open_meteo.py` | Batched hourly forecasts and unit conversion |
-| `backend/api/serializers.py` | Request parsing and validation |
-| `backend/api/views.py` | Endpoints; `ValueError` → 400, `ProviderError` → 502 |
-| `backend/weatherroute/settings.py` | Environment-driven Django settings |
-| `frontend/src/app/` | Page layout, map panel, forecast slider |
-| `frontend/src/features/trips/` | Form, route cards, API client, response cache, `useTripAnalysis` hook |
-| `frontend/src/features/map/RouteMap.tsx` | Route lines, risk segments, checkpoint popups, heatmap |
-| `frontend/vite.config.ts` | Dev server and `/api` proxy |
+```mermaid
+sequenceDiagram
+    participant UI as React app
+    participant API as Django
+    participant P as Providers
+    UI->>API: POST /api/trips/analyze/
+    API->>API: validate request
+    API->>P: geocode origin and destination
+    API->>P: fetch three distinct routes
+    API->>API: place checkpoints and compute ETAs
+    API->>P: fetch weather for all checkpoints in one batch
+    API->>API: classify, summarise, rank
+    API-->>UI: routes, checkpoints, directions, summaries
+    Note over UI,API: Slider moves (debounced 500 ms)
+    UI->>API: POST /api/trips/forecast/ with existing checkpoints
+    API-->>UI: re-scored routes and new recommendation
+```
 
-### 6.5 Project structure
+1. **Geocode** the origin and destination with Nominatim. Results are cached in memory.
+2. **Route.** Ask OSRM for alternatives and keep only geometrically distinct ones. Two routes count as distinct when their average separation is at least 1.5% of the route length (between 0.5 and 15 miles). If fewer than three remain, try up to 24 side waypoints.
+3. **Place checkpoints** at mile 0, every 10, 25 or 50 miles, and at the destination. Each gets an ETA from OSRM's step durations.
+4. **Fetch weather** for all three routes in one batched Open-Meteo lookup, 40 points per request, read at the nearest hour to `ETA + slider offset`.
+5. **Classify** each checkpoint, add up miles per risk level, rank the routes and flag the first as recommended.
+
+### Project layout
 
 ```text
 weatherroute/
 ├── backend/
 │   ├── api/
-│   │   ├── domain/          Risk rules (pure Python)
-│   │   ├── providers/       Nominatim, OSRM, Open-Meteo clients
-│   │   ├── services/        Trip and route analysis
-│   │   ├── tests/           37 backend tests
-│   │   ├── serializers.py   Request validation
-│   │   ├── views.py         HTTP endpoints
-│   │   └── urls.py
-│   ├── weatherroute/        Django settings, URLs, WSGI
-│   ├── manage.py
+│   │   ├── domain/        risk rules (pure Python)
+│   │   ├── providers/     Nominatim, OSRM and Open-Meteo clients
+│   │   ├── services/      trip and route analysis
+│   │   ├── tests/         backend test suite
+│   │   ├── serializers.py request validation
+│   │   └── views.py       HTTP endpoints
+│   ├── weatherroute/      Django settings, URLs, WSGI
 │   └── requirements.txt
 ├── frontend/
-│   ├── src/
-│   │   ├── app/             Layout and map panel
-│   │   ├── features/trips/  Form, cards, API client, types
-│   │   ├── features/map/    Leaflet map and heatmap
-│   │   ├── hooks/, lib/     Shared utilities
-│   │   └── main.tsx
-│   ├── vite.config.ts
-│   └── package.json
+│   └── src/
+│       ├── app/           page layout, map panel, forecast slider
+│       ├── features/trips form, route cards, API client, response cache
+│       ├── features/map   Leaflet map and risk heatmap layer
+│       └── hooks/, lib/   shared utilities
 ├── .github/workflows/ci.yml
 └── vercel.json
 ```
 
 ---
 
-## 7. Risk model
+## Risk model
 
-Implemented in `backend/api/domain/risk.py` and `backend/api/services/trip_analysis.py`. Every rule below has tests.
+The rules live in `backend/api/domain/risk.py`. Every rule and every boundary below is covered by tests.
 
-### 7.1 Inputs per checkpoint
-
-| Input | Source | Normalised to |
-|---|---|---|
-| Wind | Open-Meteo `wind_speed_10m`, requested in mph | mph (sustained, 10 m) |
-| Rain | Open-Meteo `rain + showers`, in mm | in/hr (`mm ÷ 25.4`) |
-| Snow | Open-Meteo `snowfall`, in cm | in/hr (`cm ÷ 2.54`) |
-| Load | Request | lb |
-
-Open-Meteo's hourly precipitation is the amount that fell in the previous hour, so it is already a per-hour rate. The value is read at the **nearest whole hour** to `ETA + slider offset`.
-
-### 7.2 Thresholds
+### Thresholds
 
 | Level | Wind (mph) | Rain (in/hr) | Snow (in/hr) |
 |---|---|---|---|
-| **Low** | < 25 | < 0.10 | < 0.5 |
-| **Moderate** | 25 to < 35 | 0.10 to < 0.25 | 0.5 to < 1.0 |
-| **High** | 35 to < 45 | 0.25 to < 0.50 | 1.0 to < 2.0 |
-| **Severe** | 45 to < 55 | 0.50 to ≤ 1.00 | 2.0 to ≤ 3.0 |
-| **No Travel** | ≥ 55 | > 1.00 | > 3.0 |
+| Low | under 25 | under 0.10 | under 0.5 |
+| Moderate | 25 to under 35 | 0.10 to under 0.25 | 0.5 to under 1.0 |
+| High | 35 to under 45 | 0.25 to under 0.50 | 1.0 to under 2.0 |
+| Severe | 45 to under 55 | 0.50 to 1.00 | 2.0 to 3.0 |
+| No Travel | 55 or more | over 1.00 | over 3.0 |
 
-**Boundary decisions.** The brief's ranges share end points ("25-34", "0.10-0.25"), but forecasts are decimals, so each edge needs one owner:
+Wind is Open-Meteo's sustained `wind_speed_10m` in mph. Rain is `rain + showers` and snow is `snowfall`, converted from mm and cm per hour to inches per hour.
 
-- Lower bounds are **inclusive**: 35.0 mph is High, 0.25 in/hr rain is High.
-- The top of Severe is **inclusive for rain and snow**, because the brief defines No Travel as strictly greater (`> 1.00`, `> 3.0`). 1.00 in/hr rain is Severe; 1.01 is No Travel.
-- Wind No Travel is `≥ 55`, as written.
+**Boundary decisions.** The brief's ranges share end points ("25-34", "0.10-0.25"), but forecasts are decimals, so each edge needs exactly one owner:
 
-### 7.3 Load rules
+- Lower bounds are inclusive. 35.0 mph is High, and 0.25 in/hr of rain is High.
+- The top of Severe is inclusive for rain and snow, because the brief defines No Travel as strictly greater (`> 1.00`, `> 3.0`).
+- Wind No Travel starts at 55 mph, as written.
+
+### Load rules
+
+Load weight only affects wind:
 
 | Wind | Load | Result |
 |---|---|---|
-| ≥ 55 mph | any | **No Travel** |
-| 45 to < 55 mph | > 30,000 lb | **No Travel** (otherwise Severe) |
-| 35 to < 45 mph | > 40,000 lb | **Severe** (otherwise High) |
-| < 35 mph | any | Base wind band |
+| 55 mph or more | any | No Travel |
+| 45 to under 55 mph | over 30,000 lb | No Travel (otherwise Severe) |
+| 35 to under 45 mph | over 40,000 lb | Severe (otherwise High) |
 
-"More than" is literal: exactly 30,000 lb in 50 mph wind is Severe, not No Travel.
+"Over" is literal: exactly 30,000 lb in 50 mph wind is Severe, not No Travel.
 
-### 7.4 Checkpoint level
-
-```text
-level = max(wind_level_after_load_rules, rain_level, snow_level)
-```
-
-### 7.5 Checkpoints and mileage
-
-Checkpoints sit at mile 0, every `interval_miles`, and at the destination even if the last gap is shorter. Each checkpoint's level covers the road **up to the next checkpoint**, so the miles per level add up to the route length.
+The checkpoint level is the worst of the three factors:
 
 ```text
-checkpoints:   0      25      50    62 (destination)
-level:        Low    High    Low    Low
-miles:        25     25      12      0      → Low 37, High 25
+level = max(wind level after load rules, rain level, snow level)
 ```
 
-| Summary field | Meaning |
-|---|---|
-| `<level>_miles` | Miles at each level, rounded to 0.1 |
-| `average_risk` | Distance-weighted score, 1 (all Low) to 5 (all No Travel) |
-| `dominant_risk` | Worst level at any checkpoint |
+### From checkpoints to route miles
 
-### 7.6 Recommendation order
+A checkpoint's level covers the road up to the next checkpoint, so the miles per level always add up to the route length.
 
-Routes are sorted by this order; the first is recommended:
+```text
+checkpoint mile:   0      25      50     62 (destination)
+risk level:        Low    High    Low    Low
+miles counted:     25     25      12     0     ->  Low 37 mi, High 25 mi
+```
 
-| Priority | Criterion |
-|---|---|
-| 1 | Fewest **No Travel** miles |
-| 2 | Fewest **Severe** miles |
-| 3 | Fewest **High** miles |
-| 4 | Lowest **average risk** |
-| 5 | Shortest **travel time** |
+Each route summary reports miles at each level, the worst level seen, and a distance-weighted average risk from 1 (all Low) to 5 (all No Travel).
+
+### Recommendation
+
+Routes are sorted by the following keys, and the first one is recommended:
+
+1. Fewest **No Travel** miles
+2. Fewest **Severe** miles
+3. Fewest **High** miles
+4. Lowest **average risk**
+5. Shortest **travel time**
 
 > [!IMPORTANT]
-> The brief lists Severe first. No Travel is ranked ahead of it because, otherwise, a route with 50 miles of No Travel and zero Severe miles would beat a route with only 5 Severe miles. This is **stricter** than the brief, never looser, and is covered by `test_recommendation.py`.
+> The brief starts the list at Severe miles. No Travel is added in front of it because otherwise a route with 50 miles of No Travel and no Severe miles would beat a route with only 5 Severe miles. This is stricter than the brief, never looser.
 
-### 7.7 Worked example
+### Worked example
 
-Load **42,000 lb**. A checkpoint forecasts 41 mph wind, 0.05 in/hr rain, 1.2 in/hr snow.
+A 42,000 lb load reaches a checkpoint forecast at 41 mph wind, 0.05 in/hr rain and 1.2 in/hr snow.
 
-| Factor | Value | Level |
-|---|---|---|
-| Wind base band | 41 mph | High |
-| Load rule | 35 to < 45 mph and > 40,000 lb | **Severe** |
-| Rain | 0.05 in/hr | Low |
-| Snow | 1.2 in/hr | High |
-| **Checkpoint result** | worst of the above | **Severe** |
-
-With 25-mile spacing, this checkpoint adds **25 Severe miles** to its route.
+- Wind 41 mph is High on its own, but the load is over 40,000 lb, so wind becomes **Severe**.
+- Rain 0.05 in/hr is Low.
+- Snow 1.2 in/hr is High.
+- The checkpoint is **Severe**. With 25-mile spacing it adds 25 Severe miles to its route.
 
 ---
 
-## 8. Using the app
+## Heatmap and forecast slider
 
-### 8.1 Plan a trip
+**Heatmap.** The brief asks for a weather heatmap along the trip corridor. WeatherRoute draws it with a small custom Leaflet layer (`frontend/src/features/map/riskHeatLayer.ts`). Each route is sampled every 5 miles, and each sample is painted as a soft disc in the exact colour of the risk at that point, about 12 miles wide on either side of the road.
 
-The form opens with a sample trip: **Chicago, IL → Denver, CO**, 24,000 lb, every 25 miles, departing now.
+Common heatmap plugins such as `leaflet.heat` add up intensity where points overlap. A long all-Low route then shows as yellow or orange, which tells the driver the wrong thing. The custom layer avoids this. Overlapping discs of the same level keep their colour, and higher levels are painted last so danger is never hidden. The layer redraws once per pan or zoom, skips points outside the view and sits in its own pane under the route lines. Unselected routes are drawn fainter.
 
-| Field | Allowed values |
-|---|---|
-| Origin, destination | Any place OpenStreetMap knows. "City, ST" works best |
-| Departure | From 1 hour ago up to 10 days ahead |
-| Load weight | More than 0, up to 200,000 lb |
-| Weather check | Every 10, 25 or 50 miles |
-
-### 8.2 Read the results
-
-| Element | What it shows |
-|---|---|
-| Route cards | Distance, duration, ETA, miles per level, average risk. The safest is tagged **BEST** |
-| Route lines | Each stretch coloured by its risk level. Click a card to highlight a route |
-| Checkpoint dots | Click for ETA, wind, rain, snow and risk |
-| Heatmap | Risk along the route corridor |
-| Directions | Turn-by-turn steps with ETAs, in the collapsible panel under the route list |
-
-### 8.3 Use the forecast slider
-
-The slider (**+0 to +48 hours**) answers *"what will conditions be along these same routes N hours later?"* Routes are not rebuilt; only the weather is re-checked at `ETA + offset`, so it is fast. The recommendation can change.
-
-> [!TIP]
-> To see risk colours, try a mountain or winter route such as **Denver, CO → Salt Lake City, UT**.
+**Slider.** The slider asks one question: what will conditions be along these same routes N hours later? Routes are not rebuilt. The frontend sends the existing checkpoints to `POST /api/trips/forecast/`, and the backend re-reads the forecast at `ETA + N hours` and re-ranks. Slider input is debounced by 500 ms, in-flight requests are cancelled, and recent results are cached in the browser for five minutes. If a refresh fails, the current routes stay on screen with an error message and a **Try again** button.
 
 ---
 
-## 9. API reference
+## API reference
 
-Base path `/api/`. JSON in, JSON out. Errors always look like `{"error": "message"}`.
+All endpoints are under `/api/`. Requests and responses are JSON. Errors always look like `{"error": "message"}`.
 
 | Method | Path | Purpose |
 |---|---|---|
 | `GET` | `/api/health/` | Liveness check |
 | `POST` | `/api/trips/analyze/` | Build three routes and score them |
-| `POST` | `/api/trips/forecast/` | Re-score existing routes for a new slider hour |
+| `POST` | `/api/trips/forecast/` | Re-score existing routes for a new forecast hour |
 
-### 9.1 `POST /api/trips/analyze/`
-
-**Request**
+### `POST /api/trips/analyze/`
 
 ```json
 {
@@ -505,12 +358,12 @@ Base path `/api/`. JSON in, JSON out. Errors always look like `{"error": "messag
 | Field | Rules |
 |---|---|
 | `origin`, `destination` | Non-empty text |
-| `departure_at` | ISO 8601. Send a timezone; naive values are read as UTC. From 1 hour ago to 10 days ahead |
-| `load_weight_lb` | `> 0` and `≤ 200000` |
-| `interval_miles` | `10`, `25` or `50` |
-| `forecast_offset_hours` | Integer `0` to `48`, default `0` |
+| `departure_at` | ISO 8601 with a timezone (values without one are read as UTC). From 1 hour ago to 10 days ahead |
+| `load_weight_lb` | Above 0 and up to 200,000 |
+| `interval_miles` | 10, 25 or 50 |
+| `forecast_offset_hours` | Whole number from 0 to 48. Optional, default 0 |
 
-**Response (abridged)**
+The response lists three routes, safest first. Exactly one has `"recommended": true`. Abridged:
 
 ```json
 {
@@ -551,11 +404,11 @@ Base path `/api/`. JSON in, JSON out. Errors always look like `{"error": "messag
 }
 ```
 
-Routes are returned in recommendation order. Coordinates are `[longitude, latitude]`. Risk values: `low`, `moderate`, `high`, `severe`, `no_travel`. The full TypeScript model is in `frontend/src/features/trips/types.ts`.
+Coordinates in `geometry` are `[longitude, latitude]`. Risk values are `low`, `moderate`, `high`, `severe` and `no_travel`. The full TypeScript model is in `frontend/src/features/trips/types.ts`.
 
-### 9.2 `POST /api/trips/forecast/`
+### `POST /api/trips/forecast/`
 
-Re-scores existing checkpoints for a new offset. Used by the slider.
+Used by the slider. It takes the checkpoints from an earlier analysis and a new offset:
 
 ```json
 {
@@ -574,108 +427,93 @@ Re-scores existing checkpoints for a new offset. Used by the slider.
 }
 ```
 
-Rules: exactly 3 routes with unique ids; 2 to 500 checkpoints per route; distances non-decreasing and within the route length. The response returns, per route, `id`, `distance_miles`, `duration_seconds`, `checkpoints`, `summary` and `recommended`, re-ranked.
+The request must contain exactly three routes with unique ids, each with 2 to 500 checkpoints in increasing distance order. The response returns each route's `id`, `distance_miles`, `duration_seconds`, `checkpoints`, `summary` and `recommended`, re-ranked.
 
-### 9.3 Errors
+### Errors
 
 | Status | Meaning | Examples |
 |---|---|---|
-| `400` | Fix the request | Invalid JSON, out-of-range field, unknown place, departure outside the window, no drivable route |
+| `400` | The request needs fixing | Invalid JSON, a value out of range, an unknown place, a departure outside the window |
 | `405` | Wrong method | `GET` on a `POST` endpoint |
-| `502` | Upstream problem, retry later | Provider timeout or outage, persistent rate limit, no third distinct route |
+| `502` | An upstream provider failed | Timeout, outage, repeated rate limiting, no third distinct route |
 
-Provider calls time out after 30 s. HTTP 429 is retried up to twice, honouring `Retry-After` (capped at 5 s).
+Provider calls time out after 30 seconds. HTTP 429 responses are retried up to twice, honouring `Retry-After` up to 5 seconds.
 
 ---
 
-## 10. Testing
+## Testing
 
-| Check | Run from | Command | Passes when |
-|---|---|---|---|
-| Backend tests | `backend/` | `python manage.py test api` | `Ran 37 tests ... OK` |
-| Django checks | `backend/` | `python manage.py check` | `no issues` |
-| Type check | `frontend/` | `npm run typecheck` | No output |
-| Production build | `frontend/` | `npm run build` | `✓ built` |
+```bash
+# Backend: from backend/, with the virtual environment active
+python manage.py test api      # unit tests, no network needed
+python manage.py check
 
-Backend tests need **no internet**; every external call is mocked. Run one file with `python manage.py test api.tests.test_risk`, and add `-v 2` to list each test.
+# Frontend: from frontend/
+npm run typecheck
+npm run build
+```
 
-| Test file | Covers |
+Backend tests mock every external call, so they run offline. Run a single file with `python manage.py test api.tests.test_risk`, and add `-v 2` to list each test.
+
+| Test file | What it covers |
 |---|---|
-| `test_risk.py` | Every threshold edge, load rules, route summaries, directions |
-| `test_recommendation.py` | Ranking order (No Travel first), departure window |
+| `test_risk.py` | Every threshold boundary, load rules, route summaries, directions |
+| `test_recommendation.py` | Ranking order, including No Travel first, and the departure window |
+| `test_analyze_trip.py` | One batched weather lookup per trip, exactly one recommended route |
 | `test_trip_analysis.py` | Checkpoint placement, ETAs from step durations, forecast offset, slider refresh |
-| `test_osrm.py` | Three distinct routes, waypoint fallback, duplicate rejection, failure when no third route exists |
-| `test_open_meteo.py` | mm and cm to in/hr, requested date range |
-| `test_serializers.py` | Request validation |
-| `test_views.py` | Status codes and validation before provider calls |
+| `test_osrm.py` | Three distinct routes, waypoint fallback, duplicate rejection |
+| `test_open_meteo.py` | Unit conversion and the requested date range |
+| `test_serializers.py`, `test_views.py` | Request validation and HTTP status codes |
 | `test_common.py` | HTTP 429 retries and their limit |
 
-**CI** (`.github/workflows/ci.yml`) runs on every push to `main` and every pull request:
+**CI.** GitHub Actions runs on every push to `main` and every pull request. The backend job runs the tests and `manage.py check` on Python 3.10 and 3.12. The frontend job runs `npm ci`, the type check and the production build on Node 22 and 24.
 
-| Job | Versions | Steps |
-|---|---|---|
-| Backend | Python 3.10, 3.12 | Install → tests → Django check |
-| Frontend | Node 22, 24 | `npm ci` → type check → build |
-
-**Manual end-to-end check** (the live services are not called in CI): run the sample trip, confirm 3 cards with one **BEST**, open a checkpoint popup, drag the slider to +48, and submit an empty origin to see a clear error.
+**Manual check.** The live providers are not called in CI. Before a release, run the sample trip, confirm three cards with one **BEST**, open a checkpoint popup, move the slider to +48 and submit an empty origin to see a clear error.
 
 ---
 
-## 11. Configuration
+## Configuration
 
-> [!TIP]
-> **Local development needs no configuration.** These settings matter only when deploying.
+Local development needs no configuration. These settings only matter when deploying.
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DJANGO_SECRET_KEY` | Dev-only key while debug is on | **Required in production.** Django refuses to start without it when debug is off |
-| `DJANGO_DEBUG` | `True` locally, `False` on Vercel | Accepts `1`, `true`, `yes` |
-| `DJANGO_ALLOWED_HOSTS` | empty | Extra hostnames, comma-separated, no `https://` |
-| `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL` | Set by Vercel | Added to allowed hosts automatically |
+| `DJANGO_SECRET_KEY` | A development key while debug is on | Required in production. Django refuses to start without it when debug is off |
+| `DJANGO_DEBUG` | `True` locally, `False` on Vercel | Accepts `1`, `true` or `yes` |
+| `DJANGO_ALLOWED_HOSTS` | empty | Extra hostnames, comma-separated, without `https://` |
+| `VERCEL_URL`, `VERCEL_PROJECT_PRODUCTION_URL` | Set by Vercel | Added to the allowed hosts automatically |
 
-Generate a secret key:
+Generate a secret key with:
 
 ```bash
 python -c "import secrets; print(secrets.token_urlsafe(50))"
 ```
 
-> [!CAUTION]
-> Never commit secrets. `.env` files are already in `.gitignore`.
-
-| Hard-coded setting | Value | File |
-|---|---|---|
-| Provider URLs | Nominatim, OSRM, Open-Meteo public endpoints | `backend/api/providers/` |
-| Request timeout | 30 s | `providers/common.py` |
-| HTTP 429 retries | 2, max 5 s wait | `providers/common.py` |
-| Departure window | 1 hour ago to 10 days ahead | `services/trip_analysis.py` |
-| Dev proxy target | `http://127.0.0.1:8000` | `frontend/vite.config.ts` |
+Never commit secrets. `.env` files are already in `.gitignore`.
 
 ---
 
-## 12. Deployment
+## Deployment
 
-### 12.1 Vercel (recommended)
+### Vercel
 
-`vercel.json` defines two **Vercel Services** in one project: `/api/*` goes to Django (`weatherroute.wsgi:application`, 60 s limit) and everything else to the Vite build. The browser calls the same domain, so no CORS setup is needed.
+`vercel.json` defines two Vercel Services in one project. Requests to `/api/*` go to Django (`weatherroute.wsgi:application`, 60 second limit), and everything else goes to the Vite build. Both share one domain, so no CORS setup is needed.
 
-1. Import the repository in Vercel with **Root Directory = repository root** (not `frontend/` or `backend/`).
-2. Add `DJANGO_SECRET_KEY` under **Settings → Environment Variables** for Production and Preview.
-3. Turn on **Automatically expose System Environment Variables**, so Django trusts the Vercel hostname.
-4. Deploy from the dashboard or run `npx vercel@latest --prod`. Every push to `main` then redeploys.
-5. For a custom domain, set `DJANGO_ALLOWED_HOSTS` to it and redeploy.
+1. Import the repository in Vercel and keep the **root directory** as the repository root.
+2. Add `DJANGO_SECRET_KEY` under **Settings > Environment Variables** for Production and Preview.
+3. Enable **Automatically expose System Environment Variables** so Django trusts the Vercel hostname.
+4. Deploy. Every push to `main` redeploys.
+5. For a custom domain, add it to `DJANGO_ALLOWED_HOSTS` and redeploy.
 
-**Verify:** `/api/health/` returns `{"status": "ok"}`, the form loads, a sample trip returns three routes, and the slider refreshes.
+After deploying, `/api/health/` should return `{"status": "ok"}` and the sample trip should return three routes. Vercel Services is a beta feature; see the [Vercel docs](https://vercel.com/docs/services).
 
-> [!NOTE]
-> Vercel Services is a beta feature. See the [Vercel Services docs](https://vercel.com/docs/services).
-
-### 12.2 Self-hosting
+### Self-hosting
 
 ```bash
-# Frontend: static files, serve with Nginx, Caddy or a CDN
-cd frontend && npm ci && npm run build      # output in frontend/dist/
+# Frontend: static files in frontend/dist/, serve with Nginx, Caddy or a CDN
+cd frontend && npm ci && npm run build
 
-# Backend: production WSGI server
+# Backend: a production WSGI server
 cd backend
 pip install -r requirements.txt gunicorn
 export DJANGO_DEBUG=false
@@ -684,116 +522,74 @@ export DJANGO_ALLOWED_HOSTS="your.domain.com"
 gunicorn weatherroute.wsgi:application --bind 0.0.0.0:8000 --timeout 60
 ```
 
-Route `/api/` to the backend and everything else to `frontend/dist/`, on the same domain. `runserver` is for development only.
+Serve `/api/` from the backend and everything else from `frontend/dist/`, on the same domain.
 
 ---
 
-## 13. Troubleshooting
+## Design decisions
 
-**First, find the failing part:** (1) open `http://127.0.0.1:8000/api/health/`, (2) check the Vite terminal, (3) open `http://localhost:5173/api/health/`, (4) read the browser **Network** tab and the Django terminal.
+- **Stateless API, no database.** There are no users or saved trips, so there is nothing to store. The API scales horizontally and runs serverless. The cost is that there is no trip history.
+- **The slider re-scores instead of re-routing.** Routing and geocoding are the slow, rate-limited calls, so the slider only re-reads the weather. The server bounds-checks the checkpoints the client sends back but does not sign them.
+- **The slider shifts the forecast hour, not the departure.** It answers "what if conditions change later?" in one fast call. The ETAs on the cards stay those of the original departure.
+- **One weather batch per trip.** Checkpoints from all three routes go to Open-Meteo together, which cuts the number of upstream requests.
+- **Never return duplicate routes.** Three near-identical routes are not three options. Some trips return `502` when no third distinct route exists, and the error says so.
+- **ETAs from OSRM step durations,** so checkpoints in slow sections are forecast at realistic times.
+- **Errors instead of made-up data.** A safety tool should never show synthetic weather. Provider failures surface as clear errors.
+- **A custom heatmap layer** so the heatmap colour always matches the risk level. See [Heatmap and forecast slider](#heatmap-and-forecast-slider).
 
-### Setup
+---
+
+## Known limitations
+
+- **Car routing profile.** Public OSRM routes cars, so there are no truck height, weight or hazmat restrictions, and ETAs use car speeds. A self-hosted OSRM truck profile or openrouteservice `driving-hgv` would fix this.
+- **Nearest-hour weather.** Forecasts are read at the nearest whole hour, which can be up to 30 minutes off. Interpolating between hours would remove this.
+- **Slow fallback in rare cases.** The waypoint fallback runs up to 24 OSRM calls one after another, which can approach Vercel's 60 second limit. Running candidates in parallel with a time budget would fix this.
+- **Rate limiting per process.** Serverless instances do not share a cache or limiter, so Nominatim's one-request-per-second policy is not enforced globally. A shared cache such as Redis, or a paid provider, would fix this.
+- **Strict ranking.** Ranking is lexicographic, so 0.1 fewer Severe miles beats a much shorter route. Tolerances or a weighted cost would balance this.
+- **Timestamps without a timezone are read as UTC.** The UI always sends UTC, but other API clients should include a timezone.
+
+---
+
+## Troubleshooting
+
+Check each part in order: open http://127.0.0.1:8000/api/health/, then http://localhost:5173/api/health/, then the browser's **Network** tab and the Django terminal.
 
 | Problem | Fix |
 |---|---|
-| `python3: command not found` / Microsoft Store opens | Install Python 3.10+ and tick **Add to PATH**. Open a new terminal |
-| `No module named venv` (Linux) | `sudo apt install python3-venv` |
+| `python3: command not found`, or the Microsoft Store opens | Install Python 3.10+ with *Add to PATH* ticked, then open a new terminal |
+| `No module named venv` on Linux | `sudo apt install python3-venv` |
 | `Activate.ps1 cannot be loaded` | `Set-ExecutionPolicy -Scope Process -ExecutionPolicy RemoteSigned`, then activate again |
 | `No module named django` | Activate the virtual environment, then `pip install -r requirements.txt` |
 | `That port is already in use` | Free port 8000, or change both the runserver port and `target` in `vite.config.ts` |
-| `EBADENGINE` or build errors in npm | Upgrade to Node 22+, delete `frontend/node_modules`, run `npm ci` |
-| Vite starts on 5174 | Port 5173 is busy; use the address Vite prints |
-
-### Runtime
-
-| Symptom | Cause | Fix |
-|---|---|---|
-| Network error / "Django API proxy failed" | Backend not running | Start Django in the other terminal |
-| `400` "Could not find ..." | Place not recognised | Use "City, ST" |
-| `400` about departure | In the past, or more than 10 days ahead | Pick a time in the window |
-| `502` | Provider slow, down, rate limited, or no third distinct route | Wait a minute and retry, or try other places |
-| Grey map | OpenStreetMap tiles blocked | Check network; results still work |
-
-### Deployment
-
-| Symptom | Cause | Fix |
-|---|---|---|
-| Backend crashes on start | `DJANGO_SECRET_KEY` missing | Add it and redeploy |
-| Every call returns `400 Bad Request` | Hostname not allowed | Enable Vercel system variables or set `DJANGO_ALLOWED_HOSTS` |
-| `/api/*` returns the React page | Project root set to `frontend/` | Use the repository root |
+| npm `EBADENGINE` or build errors | Use Node 22+, delete `frontend/node_modules` and run `npm ci` |
+| "Cannot reach the WeatherRoute API" in the app | Django is not running. Start it in the other terminal |
+| `400` "Could not find ..." | The place was not recognised. Use "City, ST" |
+| `400` about the departure | Pick a time between one hour ago and 10 days ahead |
+| `502` | A provider is slow, down or rate limiting, or no third distinct route exists. Retry in a minute or try other places |
+| Deployed backend crashes on start | `DJANGO_SECRET_KEY` is missing |
+| Every deployed call returns `400 Bad Request` | The hostname is not allowed. Enable Vercel system variables or set `DJANGO_ALLOWED_HOSTS` |
 
 ---
 
-## 14. Design decisions
+## Requirements checklist
 
-| Decision | Why | Trade-off |
-|---|---|---|
-| **Stateless API, no database** | No users or saved trips, so nothing to persist. Scales horizontally and runs serverless | No trip history |
-| **Slider re-scores instead of re-routing** | Routing and geocoding are the slow, rate-limited calls | The server trusts client-sent checkpoints (bounds-checked, not signed) |
-| **Slider shifts forecast time, not departure** | Answers "what if conditions change later?" with one fast call | ETAs on the cards stay those of the original departure |
-| **Never return duplicate routes** | The brief asks for three options; near-copies are not real options | Some trips return `502` when no third distinct route exists |
-| **ETAs from OSRM step durations** | Puts checkpoints in congested legs at realistic times | Still OSRM's car speeds |
-| **No Travel ranked first** | Prevents a blocked route beating a merely Severe one | Stricter than the brief's literal order |
-| **Explicit errors, no synthetic data** | A safety tool must never show made-up weather | Users see more `502`s when providers fail |
-| **Pure domain layer** | Risk rules testable in isolation, exhaustively | Slightly more plumbing in services |
+How each point in the assessment brief is met, and where to look.
 
----
+| Requirement | Where |
+|---|---|
+| Inputs: origin, destination, departure date and time, load weight | `TripForm.tsx`, `serializers.py` |
+| Three route options from a routing API | `providers/osrm.py` |
+| Weather every 10, 25 or 50 miles at the truck's ETA | `services/route_analysis.py` |
+| Wind, rain and snow thresholds and load rules | `domain/risk.py`, [Risk model](#risk-model) |
+| Recommendation by Severe miles, High miles, average risk, time | `services/trip_analysis.py`, [Recommendation](#recommendation) |
+| Routes, checkpoints, risk levels, ETAs and summaries on a map | `RouteMap.tsx`, `RouteComparison.tsx`, `MapPanel.tsx` |
+| Weather heatmap along the corridor with a 0 to 48 hour slider | `riskHeatLayer.ts`, `MapPanel.tsx`, `POST /api/trips/forecast/` |
+| React frontend and Django backend | `frontend/`, `backend/` |
+| Hosted application | https://weatherroute-two.vercel.app |
+| Tests and CI | `backend/api/tests/`, `.github/workflows/ci.yml` |
 
-## 15. Known limitations
-
-| Limitation | Impact | Path forward |
-|---|---|---|
-| OSRM **car** profile | No truck restrictions (height, weight, hazmat); car-speed ETAs | Self-hosted OSRM truck profile or openrouteservice `driving-hgv` |
-| **Nearest-hour** weather | Up to 30 min timing error per checkpoint | Interpolate between hours |
-| **Heatmap intensity adds up** | Overlapping Low points can render yellow/orange on the heatmap even when every checkpoint is Low. The route line colours and cards are correct | Render the heatmap from risk level only (max, not sum), or replace it with a gridded risk layer |
-| Sequential waypoint fallback | Worst case 24 OSRM calls, which can approach Vercel's 60 s limit | Parallelise candidates; add a time budget |
-| Per-process rate limiting | Serverless instances do not coordinate; Nominatim's 1 req/s policy is not enforced | Shared cache and limiter (Redis), or paid providers |
-| Lexicographic ranking | 0.1 fewer Severe miles beats a much shorter route | Tolerances or a weighted cost |
-| Naive timestamps read as UTC | API clients that omit the timezone get shifted forecasts | Reject naive timestamps (the UI always sends UTC) |
+**A five-minute review path:** open the live app and run the sample trip; try Denver, CO to Salt Lake City, UT at 45,000 lb with 10-mile checks; move the slider to +48; read `backend/api/domain/risk.py` next to the [Risk model](#risk-model); then run `python manage.py test api`.
 
 ---
 
-## 16. Reviewer guide
-
-A suggested path through the submission, mapped to the assessment's evaluation areas.
-
-| Evaluation area | Where to look | What to check |
-|---|---|---|
-| **Risk and routing logic** | `backend/api/domain/risk.py`, `backend/api/services/`, [7. Risk model](#7-risk-model) | Threshold edges, load rules, ETA-based sampling, ranking order |
-| **UI, map and heatmap** | [Live demo](https://weatherroute-two.vercel.app), `frontend/src/features/map/`, `frontend/src/app/` | Three routes, risk colours, checkpoint popups, slider responsiveness |
-| **Code quality** | [6.3 Backend layers](#63-backend-layers), `backend/api/tests/`, `.github/workflows/ci.yml` | Layer separation, typed frontend, 37 tests, green CI |
-| **Documentation** | This README | Setup, design decisions, limitations stated honestly |
-
-**Five-minute tour**
-
-1. Open the [live demo](https://weatherroute-two.vercel.app) and click **Compare routes** with the sample trip.
-2. Try **Denver, CO → Salt Lake City, UT** with 45,000 lb and 10-mile checks to see non-Low risk.
-3. Drag the forecast slider to **+48** and watch the routes re-score.
-4. Read `backend/api/domain/risk.py` (about 80 lines) against [7.2](#72-thresholds) and [7.3](#73-load-rules).
-5. Run `python manage.py test api` from `backend/` to see all 37 tests pass.
-
----
-
-## 17. Requirements checklist
-
-How each requirement of the assessment brief is met.
-
-| Requirement | Status | Where |
-|---|---|---|
-| Inputs: origin, destination, departure date/time, load weight | Done | `TripForm.tsx`, `serializers.py` |
-| 3 route options from a routing API | Done | `providers/osrm.py` (alternatives + distinct waypoint fallback) |
-| Weather sampled every 10 / 25 / 50 miles | Done | `route_analysis.py::_make_checkpoints` |
-| Weather at the truck's ETA at each checkpoint | Done | ETAs from OSRM step durations; forecast read at that hour |
-| Wind, rain and snow risk thresholds | Done | `domain/risk.py`, [7.2](#72-thresholds) |
-| Load-weight rules | Done | `domain/risk.py`, [7.3](#73-load-rules) |
-| Recommendation: Severe miles → High miles → average risk → time | Done, with No Travel ranked first | `trip_analysis.py::_recommendation_key`, [7.6](#76-recommendation-order) |
-| Routes, checkpoints, risk levels, ETAs and summaries on a map | Done | `RouteMap.tsx`, `RouteComparison.tsx`, `MapPanel.tsx` |
-| Weather heatmap along the corridor | Done, see [limitations](#15-known-limitations) | `RouteMap.tsx::WeatherHeatmap` |
-| 0 to 48 hour forecast slider | Done | `MapPanel.tsx`, `POST /api/trips/forecast/` |
-| React frontend, Django backend | Done | `frontend/`, `backend/` |
-| Hosted app | Done | https://weatherroute-two.vercel.app |
-| Tests and CI | Done | 37 backend tests; GitHub Actions on 2 Python and 2 Node versions |
-
----
-
-Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors · Routing by [OSRM](https://project-osrm.org/) · Weather by [Open-Meteo](https://open-meteo.com/)
+Map data © [OpenStreetMap](https://www.openstreetmap.org/copyright) contributors. Routing by [OSRM](https://project-osrm.org/). Weather by [Open-Meteo](https://open-meteo.com/).
