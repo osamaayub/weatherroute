@@ -1,7 +1,5 @@
 import { memo, useEffect, useMemo, useRef } from "react";
 import "leaflet/dist/leaflet.css";
-import type { Layer } from "leaflet";
-import { HeatLayer } from "leaflet.heat";
 import {
   CircleMarker,
   MapContainer,
@@ -12,6 +10,7 @@ import {
 } from "react-leaflet";
 import type { RiskLevel, RouteOption } from "../trips/types";
 import { formatNumber, formatTime } from "../trips/utils/format";
+import { createRiskHeatLayer, type RiskHeatPoint } from "./riskHeatLayer";
 
 const routeColors = ["#27c5a5", "#ffb454", "#8e9cff"];
 const riskColors: Record<RiskLevel, string> = {
@@ -28,15 +27,15 @@ const riskLabels: Record<RiskLevel, string> = {
   severe: "Severe",
   no_travel: "No travel",
 };
-const riskIntensity: Record<RiskLevel, number> = {
-  low: 0.2,
-  moderate: 0.4,
-  high: 0.62,
-  severe: 0.82,
-  no_travel: 1,
+const riskRank: Record<RiskLevel, number> = {
+  low: 1,
+  moderate: 2,
+  high: 3,
+  severe: 4,
+  no_travel: 5,
 };
-
-type HeatPoint = [latitude: number, longitude: number, intensity: number];
+const HEAT_SAMPLE_MILES = 5;
+const HEAT_PANE = "riskHeatPane";
 type MapPosition = [latitude: number, longitude: number];
 
 interface RiskCorridorSegment {
@@ -64,7 +63,7 @@ function distanceMiles(
 function routeHeatPoints(
   route: RouteOption,
   emphasized: boolean,
-): HeatPoint[] {
+): RiskHeatPoint[] {
   if (!route.geometry.length || !route.checkpoints.length) return [];
 
   const cumulativeMiles = [0];
@@ -78,7 +77,7 @@ function routeHeatPoints(
   const measuredLength = cumulativeMiles[cumulativeMiles.length - 1];
   if (!measuredLength) return [];
 
-  const points: HeatPoint[] = [];
+  const points: RiskHeatPoint[] = [];
   let nextSample = 0;
   let checkpointIndex = 0;
   for (let index = 0; index < route.geometry.length; index += 1) {
@@ -93,13 +92,15 @@ function routeHeatPoints(
     }
 
     const [longitude, latitude] = route.geometry[index];
-    const routeWeight = emphasized ? 1 : 0.55;
-    points.push([
+    const risk = route.checkpoints[checkpointIndex].risk;
+    points.push({
       latitude,
       longitude,
-      riskIntensity[route.checkpoints[checkpointIndex].risk] * routeWeight,
-    ]);
-    nextSample = distance + 10;
+      color: riskColors[risk],
+      rank: riskRank[risk],
+      weight: emphasized ? 1 : 0.5,
+    });
+    nextSample = distance + HEAT_SAMPLE_MILES;
   }
   return points;
 }
@@ -175,20 +176,13 @@ function WeatherHeatmap({
   useEffect(() => {
     if (!heatPoints.length) return undefined;
 
-    // The plugin's declaration targets Leaflet 2; this instance is a Leaflet 1 layer at runtime.
-    const layer = new HeatLayer(heatPoints, {
-      radius: 28,
-      blur: 20,
-      minOpacity: 0.2,
-      max: 1,
-      gradient: {
-        0.15: "#36c99a",
-        0.38: "#f5c451",
-        0.62: "#f28a45",
-        0.82: "#ee5e68",
-        1: "#b84251",
-      },
-    }) as unknown as Layer;
+    // Its own pane keeps the heat surface under the route lines and markers.
+    if (!map.getPane(HEAT_PANE)) {
+      const pane = map.createPane(HEAT_PANE);
+      pane.style.zIndex = "350";
+      pane.style.pointerEvents = "none";
+    }
+    const layer = createRiskHeatLayer(heatPoints, { pane: HEAT_PANE });
     map.addLayer(layer);
     return () => {
       map.removeLayer(layer);
@@ -245,6 +239,7 @@ function RouteMapComponent({
     <MapContainer
       center={[39.5, -98.35]}
       zoom={4}
+      preferCanvas
       scrollWheelZoom
       className="map-canvas"
     >
